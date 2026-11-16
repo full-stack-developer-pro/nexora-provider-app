@@ -44,7 +44,9 @@
           "image": "./assets/images/nexora-logo.png",
           "imageWidth": 128
         }
-      ]
+      ],
+      "expo-status-bar",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,
