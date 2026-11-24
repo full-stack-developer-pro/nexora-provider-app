@@ -113,6 +113,19 @@ export const providerServiceService = {
   },
 
   /**
+   * Get a single service by ID
+   */
+  getServiceById: async (id: string): Promise<ServiceOffering | null> => {
+    try {
+      const res: any = await apiClient.get(`/services/${id}`);
+      return res?.data || null;
+    } catch (err: any) {
+      console.warn('Failed to fetch service offering:', err?.message || err);
+      return null;
+    }
+  },
+
+  /**
    * Create a new service offering
    */
   createService: async (input: CreateServiceInput): Promise<ServiceOffering> => {

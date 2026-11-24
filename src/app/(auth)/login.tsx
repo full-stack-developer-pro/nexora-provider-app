@@ -196,7 +196,11 @@ export default function LoginScreen() {
             leftIcon={<Lock size={18} color={NexoraColors.primary} />}
           />
 
-          <TouchableOpacity style={styles.forgotPasswordWrap}>
+          <TouchableOpacity
+            style={styles.forgotPasswordWrap}
+            onPress={() => router.push('/(auth)/forgot-password' as any)}
+            activeOpacity={0.7}
+          >
             <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
           </TouchableOpacity>
 

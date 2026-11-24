@@ -140,6 +140,19 @@ export const productService = {
   },
 
   /**
+   * Get single product SKU by ID
+   */
+  getProductById: async (id: string): Promise<Product | null> => {
+    try {
+      const res: any = await apiClient.get(`/products/${id}`);
+      return res?.data || null;
+    } catch (err: any) {
+      console.warn('Failed to fetch product details:', err?.message || err);
+      return null;
+    }
+  },
+
+  /**
    * Create a new product SKU
    */
   createProduct: async (input: CreateProductInput): Promise<Product> => {

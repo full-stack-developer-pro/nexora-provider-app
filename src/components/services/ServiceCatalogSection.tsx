@@ -22,6 +22,7 @@ import {
 } from 'lucide-react-native';
 import { NexoraColors, Radius, Shadows } from '@/constants/theme';
 import { StatusBadge } from '@/components/common/StatusBadge';
+import { useRouter } from 'expo-router';
 import { ServiceCardSkeleton } from '@/components/common/NexoraShimmer';
 import providerServiceService, { ServiceOffering } from '@/services/providerServiceService';
 import PostServiceModal from './PostServiceModal';
@@ -49,6 +50,7 @@ export const ServiceCatalogSection: React.FC<ServiceCatalogSectionProps> = ({
   onModalClose,
   defaultLocation
 }) => {
+  const router = useRouter();
   const [services, setServices] = useState<ServiceOffering[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -238,7 +240,7 @@ export const ServiceCatalogSection: React.FC<ServiceCatalogSectionProps> = ({
                 key={item._id}
                 style={styles.serviceCard}
                 activeOpacity={0.88}
-                onPress={() => setSelectedDetailService(item)}
+                onPress={() => router.push(`/service/${item._id || item.id}` as any)}
               >
                 {/* 1. Card Top Row: Trade & Specialty Tag + Delete Action */}
                 <View style={styles.cardTopRow}>

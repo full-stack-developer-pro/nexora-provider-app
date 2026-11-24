@@ -296,6 +296,182 @@ export const ServiceCardSkeleton: React.FC = () => {
   );
 };
 
+/**
+ * 6. Provider Service Detail Screen Skeleton (service/[id].tsx)
+ */
+export const ProviderServiceDetailSkeleton: React.FC = () => {
+  return (
+    <View style={{ flex: 1, backgroundColor: '#f8fafc' }}>
+      {/* Photo carousel hero shimmer */}
+      <View style={{ width: '100%', height: 260, backgroundColor: '#cbd5e1' }}>
+        <NexoraShimmer width="100%" height="100%" borderRadius={0} />
+      </View>
+
+      {/* Main info card shimmer */}
+      <View
+        style={{
+          backgroundColor: '#ffffff',
+          marginHorizontal: 16,
+          marginTop: 14,
+          padding: 18,
+          borderRadius: 16,
+          borderWidth: 1,
+          borderColor: '#e2e8f0',
+          gap: 12,
+        }}
+      >
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <NexoraShimmer width={110} height={22} borderRadius={Radius.full} />
+          <NexoraShimmer width={80} height={22} borderRadius={Radius.full} />
+        </View>
+
+        <NexoraShimmer width="88%" height={22} borderRadius={6} />
+        <NexoraShimmer width="55%" height={16} borderRadius={4} />
+
+        {/* Pricing box shimmer */}
+        <View
+          style={{
+            height: 60,
+            backgroundColor: '#f8fafc',
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: '#e2e8f0',
+            padding: 12,
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginTop: 4,
+          }}
+        >
+          <View style={{ gap: 4 }}>
+            <NexoraShimmer width={80} height={11} borderRadius={3} />
+            <NexoraShimmer width={110} height={20} borderRadius={4} />
+          </View>
+          <NexoraShimmer width={90} height={24} borderRadius={Radius.full} />
+        </View>
+      </View>
+
+      {/* Description card shimmer */}
+      <View
+        style={{
+          backgroundColor: '#ffffff',
+          marginHorizontal: 16,
+          marginTop: 12,
+          padding: 18,
+          borderRadius: 16,
+          borderWidth: 1,
+          borderColor: '#e2e8f0',
+          gap: 8,
+        }}
+      >
+        <NexoraShimmer width={130} height={16} borderRadius={4} />
+        <NexoraShimmer width="100%" height={12} borderRadius={3} />
+        <NexoraShimmer width="92%" height={12} borderRadius={3} />
+        <NexoraShimmer width="70%" height={12} borderRadius={3} />
+      </View>
+
+      {/* Management controls shimmer */}
+      <View
+        style={{
+          backgroundColor: '#ffffff',
+          marginHorizontal: 16,
+          marginTop: 12,
+          padding: 18,
+          borderRadius: 16,
+          borderWidth: 1,
+          borderColor: '#e2e8f0',
+          gap: 10,
+        }}
+      >
+        <NexoraShimmer width={150} height={16} borderRadius={4} />
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
+          <NexoraShimmer width="48%" height={44} borderRadius={10} />
+          <NexoraShimmer width="48%" height={44} borderRadius={10} />
+        </View>
+      </View>
+    </View>
+  );
+};
+
+/**
+ * 7. Provider Product Detail Screen Skeleton (product/[id].tsx)
+ */
+export const ProviderProductDetailSkeleton: React.FC = () => {
+  return (
+    <View style={{ flex: 1, backgroundColor: '#f8fafc' }}>
+      {/* Product photo hero shimmer */}
+      <View style={{ width: '100%', height: 260, backgroundColor: '#cbd5e1' }}>
+        <NexoraShimmer width="100%" height="100%" borderRadius={0} />
+      </View>
+
+      {/* Main product card shimmer */}
+      <View
+        style={{
+          backgroundColor: '#ffffff',
+          marginHorizontal: 16,
+          marginTop: 14,
+          padding: 18,
+          borderRadius: 16,
+          borderWidth: 1,
+          borderColor: '#e2e8f0',
+          gap: 12,
+        }}
+      >
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <NexoraShimmer width={120} height={20} borderRadius={Radius.full} />
+          <NexoraShimmer width={90} height={20} borderRadius={Radius.full} />
+        </View>
+
+        <NexoraShimmer width="90%" height={22} borderRadius={6} />
+        <NexoraShimmer width="60%" height={16} borderRadius={4} />
+
+        {/* Price & SKU row */}
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 12, marginTop: 4 }}>
+          <NexoraShimmer width={90} height={24} borderRadius={4} />
+          <NexoraShimmer width={70} height={16} borderRadius={4} />
+        </View>
+
+        {/* Stock status & inventory controller */}
+        <View
+          style={{
+            height: 62,
+            backgroundColor: '#f8fafc',
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: '#e2e8f0',
+            padding: 12,
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginTop: 4,
+          }}
+        >
+          <NexoraShimmer width={110} height={18} borderRadius={4} />
+          <NexoraShimmer width={90} height={32} borderRadius={8} />
+        </View>
+      </View>
+
+      {/* Fulfillment card shimmer */}
+      <View
+        style={{
+          backgroundColor: '#ffffff',
+          marginHorizontal: 16,
+          marginTop: 12,
+          padding: 18,
+          borderRadius: 16,
+          borderWidth: 1,
+          borderColor: '#e2e8f0',
+          gap: 10,
+        }}
+      >
+        <NexoraShimmer width={140} height={16} borderRadius={4} />
+        <NexoraShimmer width="100%" height={12} borderRadius={3} />
+        <NexoraShimmer width="85%" height={12} borderRadius={3} />
+      </View>
+    </View>
+  );
+};
+
 const styles = StyleSheet.create({
   shimmerBase: {
     backgroundColor: '#cbd5e1',

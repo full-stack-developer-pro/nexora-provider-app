@@ -43,7 +43,7 @@ import {
 } from 'lucide-react-native';
 import { NexoraColors, Radius, Shadows } from '@/constants/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { NexoraInput } from '@/components/common/NexoraInput';
 import { NexoraButton } from '@/components/common/NexoraButton';
 import productService, { Product, CreateProductInput } from '@/services/productService';
@@ -57,6 +57,7 @@ import { ProductDetailsModal } from '@/components/products/ProductDetailsModal';
 export default function CatalogScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams();
+  const router = useRouter();
   const { provider } = useAuth();
   const { settings } = useSystemSettings();
 
@@ -784,7 +785,7 @@ export default function CatalogScreen() {
                     key={item._id || item.id}
                     style={styles.productCardContainer}
                     activeOpacity={0.88}
-                    onPress={() => setSelectedDetailProduct(item)}
+                    onPress={() => router.push(`/product/${item._id || item.id}` as any)}
                   >
                     {/* 1. Card Top Row: Category Tag & Delete Action */}
                     <View style={styles.cardTopRow}>

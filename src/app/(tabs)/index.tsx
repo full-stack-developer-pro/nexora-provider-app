@@ -22,8 +22,13 @@ import {
   Briefcase,
   ChevronRight,
   ShieldCheck,
-  CalendarCheck
+  CalendarCheck,
+  Navigation,
+  CheckCircle2,
+  Car,
+  FileText,
 } from 'lucide-react-native';
+import { Linking } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/context/AuthContext';
 import { NexoraColors, Radius, Shadows } from '@/constants/theme';
@@ -31,67 +36,139 @@ import { NexoraLogo } from '@/components/common/NexoraLogo';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { CategoryIcon } from '@/components/common/CategoryIcon';
 import { JobCardSkeleton } from '@/components/common/NexoraShimmer';
+import { providerBookingService, ProviderJob } from '@/services/bookingService';
 
 export default function DispatchesScreen() {
   const insets = useSafeAreaInsets();
   const { provider, isOnline, toggleOnlineStatus } = useAuth();
   const [loading, setLoading] = useState(true);
-
-  const [activeJobs, setActiveJobs] = useState([
-    {
-      id: 'job_4091',
-      customerName: 'Sarah Jenkins',
-      customerAddress: '1420 South Congress Ave, Austin, TX',
-      distance: '2.8 miles away',
-      serviceName: 'Main Line Leak Detection & Valve Replacement',
-      trade: provider?.primaryCategory || 'Plumbing & Water Systems',
-      priceEstimate: '$195.00',
-      timeSlot: 'Today, 2:30 PM - 4:00 PM',
-      urgency: 'high',
-      status: 'pending_acceptance',
-    },
-    {
-      id: 'job_4092',
-      customerName: 'Robert Vance',
-      customerAddress: '780 Barton Springs Rd, Austin, TX',
-      distance: '4.5 miles away',
-      serviceName: 'Tankless Water Heater Inspection & Flush',
-      trade: provider?.primaryCategory || 'Plumbing & Water Systems',
-      priceEstimate: '$240.00',
-      timeSlot: 'Tomorrow, 10:00 AM',
-      urgency: 'standard',
-      status: 'pending_acceptance',
-    },
-  ]);
-
+  const [activeJobs, setActiveJobs] = useState<ProviderJob[]>([]);
   const [completedToday, setCompletedToday] = useState(1);
   const [refreshing, setRefreshing] = useState(false);
 
-  React.useEffect(() => {
-    const timer = setTimeout(() => {
+  const fetchJobs = useCallback(async () => {
+    try {
+      const jobs = await providerBookingService.getProviderBookings('active');
+      if (jobs && jobs.length > 0) {
+        setActiveJobs(jobs);
+      }
+    } catch (err) {
+      console.warn('Failed to load dispatches:', err);
+    } finally {
       setLoading(false);
-    }, 450);
-    return () => clearTimeout(timer);
+    }
   }, []);
 
-  const onRefresh = useCallback(() => {
+  React.useEffect(() => {
+    fetchJobs();
+  }, [fetchJobs]);
+
+  const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    setTimeout(() => {
-      setRefreshing(false);
-    }, 700);
-  }, []);
+    await fetchJobs();
+    setRefreshing(false);
+  }, [fetchJobs]);
 
-  const handleAcceptJob = (jobId: string) => {
-    setActiveJobs((prev) => prev.filter((j) => j.id !== jobId));
-    setCompletedToday((c) => c + 1);
+  const handleAcceptJob = async (job: ProviderJob) => {
+    const jobId = job._id || job.id || '';
+    setActiveJobs((prev) =>
+      prev.map((j) =>
+        (j._id === jobId || j.id === jobId)
+          ? { ...j, status: 'dispatched', statusLabel: 'Dispatched & Scheduled' }
+          : j
+      )
+    );
+    try {
+      await providerBookingService.updateJobStatus(jobId, 'dispatched');
+    } catch {
+      // Local optimistic update kept
+    }
     Alert.alert(
       'Dispatch Accepted!',
-      'Customer has been notified. Navigation route is prepared.'
+      'Customer has been notified. You can start your route whenever ready.'
+    );
+  };
+
+  const handleStartRoute = async (job: ProviderJob) => {
+    const jobId = job._id || job.id || '';
+    setActiveJobs((prev) =>
+      prev.map((j) =>
+        (j._id === jobId || j.id === jobId)
+          ? { ...j, status: 'en_route', statusLabel: 'En Route to Location' }
+          : j
+      )
+    );
+    try {
+      await providerBookingService.updateJobStatus(jobId, 'en_route');
+    } catch {
+      // Local optimistic update kept
+    }
+    Alert.alert(
+      'En Route! 🚗',
+      'Live arrival ETA has been shared with the customer.'
+    );
+  };
+
+  const handleArrivedOnSite = async (job: ProviderJob) => {
+    const jobId = job._id || job.id || '';
+    setActiveJobs((prev) =>
+      prev.map((j) =>
+        (j._id === jobId || j.id === jobId)
+          ? { ...j, status: 'on_site', statusLabel: 'Technician On-Site' }
+          : j
+      )
+    );
+    try {
+      await providerBookingService.updateJobStatus(jobId, 'on_site');
+    } catch {
+      // Local optimistic update kept
+    }
+    Alert.alert(
+      'Arrived On-Site 📍',
+      'Technician marked as on-site. Perform inspection and execute trade service.'
+    );
+  };
+
+  const handleCompleteJob = async (job: ProviderJob) => {
+    const jobId = job._id || job.id || '';
+    Alert.alert(
+      'Complete Service Job',
+      `Confirm completion for booking #${job.bookingNumber || jobId}? Settle payment directly with customer (${job.priceEstimate}).`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Confirm & Complete',
+          onPress: async () => {
+            setActiveJobs((prev) => prev.filter((j) => j._id !== jobId && j.id !== jobId));
+            setCompletedToday((c) => c + 1);
+            try {
+              await providerBookingService.updateJobStatus(jobId, 'completed');
+            } catch {
+              // Local optimistic update kept
+            }
+            Alert.alert(
+              'Job Completed! 🎉',
+              'Payment settled with customer. Service certified in records.'
+            );
+          },
+        },
+      ]
     );
   };
 
   const handleDeclineJob = (jobId: string) => {
-    setActiveJobs((prev) => prev.filter((j) => j.id !== jobId));
+    setActiveJobs((prev) => prev.filter((j) => j._id !== jobId && j.id !== jobId));
+  };
+
+  const handleCallCustomer = (phone?: string, name?: string) => {
+    if (!phone) {
+      Alert.alert('Customer Contact', 'Phone number not provided.');
+      return;
+    }
+    Alert.alert('Call Customer', `Dial ${name || 'customer'} at ${phone}?`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Call Now', onPress: () => Linking.openURL(`tel:${phone.replace(/\D/g, '')}`) },
+    ]);
   };
 
   return (
@@ -222,54 +299,161 @@ export default function DispatchesScreen() {
             </Text>
           </View>
         ) : (
-          activeJobs.map((job) => (
-            <View key={job.id} style={styles.jobCard}>
-              <View style={styles.jobTop}>
-                <View style={styles.jobTradeBox}>
-                  <CategoryIcon name="Droplet" size={16} color={NexoraColors.primary} />
+          activeJobs.map((job) => {
+            const jobId = job._id || job.id || '';
+            const isConfirmed = job.status === 'confirmed' || (job.status as string) === 'pending_acceptance';
+            const isDispatched = job.status === 'dispatched';
+            const isEnRoute = job.status === 'en_route';
+            const isOnSite = job.status === 'on_site';
+
+            return (
+              <View key={jobId} style={styles.jobCard}>
+                <View style={styles.jobTop}>
+                  <View style={styles.jobTradeBox}>
+                    <CategoryIcon name="Droplet" size={16} color={NexoraColors.primary} />
+                  </View>
+                  <View style={styles.jobHeaderMeta}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Text style={styles.jobCustomer}>{job.customerName}</Text>
+                      {job.customerPhone && (
+                        <TouchableOpacity
+                          onPress={() => handleCallCustomer(job.customerPhone, job.customerName)}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        >
+                          <Phone size={13} color={NexoraColors.primary} />
+                        </TouchableOpacity>
+                      )}
+                    </View>
+                    <Text style={styles.jobTradeTag}>{job.trade}</Text>
+                  </View>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text style={styles.jobPrice}>{job.priceEstimate}</Text>
+                    <View
+                      style={[
+                        styles.jobStatusPill,
+                        isConfirmed && styles.statusPillConfirmed,
+                        isDispatched && styles.statusPillDispatched,
+                        isEnRoute && styles.statusPillEnRoute,
+                        isOnSite && styles.statusPillOnSite,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.jobStatusPillText,
+                          isConfirmed && styles.statusTextConfirmed,
+                          isDispatched && styles.statusTextDispatched,
+                          isEnRoute && styles.statusTextEnRoute,
+                          isOnSite && styles.statusTextOnSite,
+                        ]}
+                      >
+                        {job.status === 'confirmed'
+                          ? 'NEW REQUEST'
+                          : job.status === 'dispatched'
+                            ? 'DISPATCHED'
+                            : job.status === 'en_route'
+                              ? 'EN ROUTE'
+                              : job.status === 'on_site'
+                                ? 'ON-SITE'
+                                : 'ACTIVE'}
+                      </Text>
+                    </View>
+                  </View>
                 </View>
-                <View style={styles.jobHeaderMeta}>
-                  <Text style={styles.jobCustomer}>{job.customerName}</Text>
-                  <Text style={styles.jobTradeTag}>{job.trade}</Text>
+
+                <Text style={styles.jobServiceName}>{job.serviceName}</Text>
+
+                <View style={styles.jobDetails}>
+                  <View style={styles.detailRow}>
+                    <MapPin size={14} color={NexoraColors.textSecondary} />
+                    <Text style={styles.detailText}>{job.customerAddress}</Text>
+                  </View>
+                  <View style={styles.detailRow}>
+                    <Clock size={14} color={NexoraColors.textSecondary} />
+                    <Text style={styles.detailText}>
+                      {job.timeSlot} • {job.distance || '2.5 mi'}
+                    </Text>
+                  </View>
+                  {job.notes ? (
+                    <View style={styles.detailRow}>
+                      <FileText size={14} color="#0369a1" />
+                      <Text style={[styles.detailText, { color: '#0369a1', fontStyle: 'italic' }]}>
+                        "{job.notes}"
+                      </Text>
+                    </View>
+                  ) : null}
                 </View>
-                <Text style={styles.jobPrice}>{job.priceEstimate}</Text>
+
+                {/* Stage-Based Action Buttons */}
+                <View style={styles.jobActions}>
+                  {isConfirmed && (
+                    <>
+                      <TouchableOpacity
+                        style={styles.declineBtn}
+                        onPress={() => handleDeclineJob(jobId)}
+                        activeOpacity={0.7}
+                      >
+                        <X size={16} color={NexoraColors.textSecondary} />
+                        <Text style={styles.declineBtnText}>Decline</Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        style={styles.acceptBtn}
+                        onPress={() => handleAcceptJob(job)}
+                        activeOpacity={0.8}
+                      >
+                        <Check size={16} color="#ffffff" />
+                        <Text style={styles.acceptBtnText}>Accept Dispatch</Text>
+                      </TouchableOpacity>
+                    </>
+                  )}
+
+                  {isDispatched && (
+                    <>
+                      <TouchableOpacity
+                        style={styles.declineBtn}
+                        onPress={() => handleDeclineJob(jobId)}
+                        activeOpacity={0.7}
+                      >
+                        <X size={16} color={NexoraColors.textSecondary} />
+                        <Text style={styles.declineBtnText}>Cancel</Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        style={styles.enRouteBtn}
+                        onPress={() => handleStartRoute(job)}
+                        activeOpacity={0.85}
+                      >
+                        <Car size={16} color="#ffffff" />
+                        <Text style={styles.actionBtnText}>Start Route (En Route)</Text>
+                      </TouchableOpacity>
+                    </>
+                  )}
+
+                  {isEnRoute && (
+                    <TouchableOpacity
+                      style={styles.onSiteBtn}
+                      onPress={() => handleArrivedOnSite(job)}
+                      activeOpacity={0.85}
+                    >
+                      <MapPin size={16} color="#ffffff" />
+                      <Text style={styles.actionBtnText}>Mark Arrived (On-Site)</Text>
+                    </TouchableOpacity>
+                  )}
+
+                  {isOnSite && (
+                    <TouchableOpacity
+                      style={styles.completeBtn}
+                      onPress={() => handleCompleteJob(job)}
+                      activeOpacity={0.85}
+                    >
+                      <CheckCircle2 size={16} color="#ffffff" />
+                      <Text style={styles.actionBtnText}>Complete Job & Collect Payment</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
               </View>
-
-              <Text style={styles.jobServiceName}>{job.serviceName}</Text>
-
-              <View style={styles.jobDetails}>
-                <View style={styles.detailRow}>
-                  <MapPin size={14} color={NexoraColors.textSecondary} />
-                  <Text style={styles.detailText}>{job.customerAddress}</Text>
-                </View>
-                <View style={styles.detailRow}>
-                  <Clock size={14} color={NexoraColors.textSecondary} />
-                  <Text style={styles.detailText}>{job.timeSlot} • {job.distance}</Text>
-                </View>
-              </View>
-
-              {/* Action Buttons */}
-              <View style={styles.jobActions}>
-                <TouchableOpacity
-                  style={styles.declineBtn}
-                  onPress={() => handleDeclineJob(job.id)}
-                  activeOpacity={0.7}
-                >
-                  <X size={16} color={NexoraColors.textSecondary} />
-                  <Text style={styles.declineBtnText}>Decline</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.acceptBtn}
-                  onPress={() => handleAcceptJob(job.id)}
-                  activeOpacity={0.8}
-                >
-                  <Check size={16} color="#ffffff" />
-                  <Text style={styles.acceptBtnText}>Accept Dispatch</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          ))
+            );
+          })
         )}
       </ScrollView>
     </View>
@@ -525,6 +709,80 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: '#ffffff',
+  },
+  enRouteBtn: {
+    flex: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 11,
+    backgroundColor: '#0284c7',
+    borderRadius: Radius.md,
+    ...Shadows.sm,
+  },
+  onSiteBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 11,
+    backgroundColor: '#d97706',
+    borderRadius: Radius.md,
+    ...Shadows.sm,
+  },
+  completeBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    backgroundColor: '#059669',
+    borderRadius: Radius.md,
+    ...Shadows.sm,
+  },
+  actionBtnText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+  jobStatusPill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+    marginTop: 4,
+    backgroundColor: '#f1f5f9',
+  },
+  statusPillConfirmed: {
+    backgroundColor: '#e0f2fe',
+  },
+  statusPillDispatched: {
+    backgroundColor: '#ede9fe',
+  },
+  statusPillEnRoute: {
+    backgroundColor: '#fef3c7',
+  },
+  statusPillOnSite: {
+    backgroundColor: '#dcfce7',
+  },
+  jobStatusPillText: {
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.3,
+  },
+  statusTextConfirmed: {
+    color: '#0369a1',
+  },
+  statusTextDispatched: {
+    color: '#7c3aed',
+  },
+  statusTextEnRoute: {
+    color: '#b45309',
+  },
+  statusTextOnSite: {
+    color: '#15803d',
   },
   emptyState: {
     padding: 36,
