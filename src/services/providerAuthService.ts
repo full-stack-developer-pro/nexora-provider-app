@@ -83,7 +83,13 @@ export const providerAuthService = {
   getCachedProfile: async (): Promise<ProviderProfile | null> => {
     try {
       const data = await AsyncStorage.getItem(STORAGE_KEYS.PROFILE);
-      return data ? JSON.parse(data) : null;
+      if (!data) return null;
+      const parsed = JSON.parse(data);
+      if (parsed && (parsed.partnerType === 'customer' || (parsed as any).role === 'customer')) {
+        await AsyncStorage.multiRemove([STORAGE_KEYS.TOKEN, STORAGE_KEYS.PROFILE]);
+        return null;
+      }
+      return parsed;
     } catch {
       return null;
     }
@@ -108,6 +114,8 @@ export const providerAuthService = {
       const res: any = await apiClient.post('/auth/signin', {
         email: email.trim().toLowerCase(),
         password,
+        expectedRole: 'provider',
+        appType: 'provider',
       });
 
       const token = res?.data?.token || res?.token;
@@ -115,6 +123,12 @@ export const providerAuthService = {
 
       if (!token || !user) {
         throw new Error(res?.message || 'Login failed. Please check your credentials.');
+      }
+
+      if (user.role === 'customer') {
+        throw new Error(
+          'This account is registered as a customer. Please sign in using the Nexora Customer App.'
+        );
       }
 
       const providerData: ProviderProfile = {
@@ -158,7 +172,9 @@ export const providerAuthService = {
         idToken,
         role,
         partnerType: partnerType || role,
-        businessName
+        businessName,
+        expectedRole: 'provider',
+        appType: 'provider',
       });
 
       const token = res?.data?.token || res?.token;
@@ -166,6 +182,12 @@ export const providerAuthService = {
 
       if (!token || !user) {
         throw new Error(res?.message || 'Google sign-in failed. Please try again.');
+      }
+
+      if (user.role === 'customer') {
+        throw new Error(
+          'This account is registered as a customer. Please sign in using the Nexora Customer App.'
+        );
       }
 
       const providerData: ProviderProfile = {
@@ -334,6 +356,12 @@ export const providerAuthService = {
       const profile = data?.profile;
 
       if (user) {
+        if (user.role === 'customer') {
+          // Immediately purge customer session in provider app
+          await AsyncStorage.multiRemove([STORAGE_KEYS.TOKEN, STORAGE_KEYS.PROFILE]);
+          return null;
+        }
+
         const cached = await providerAuthService.getCachedProfile();
         const updated: ProviderProfile = {
           ...(cached || ({} as any)),

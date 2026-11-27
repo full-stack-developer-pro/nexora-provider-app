@@ -36,10 +36,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const token = await providerAuthService.getToken();
         const cached = await providerAuthService.getCachedProfile();
         if (token && cached) {
-          setProvider(cached);
-          // Load online status
-          const onlineVal = await AsyncStorage.getItem('nexora_provider_is_online');
-          setIsOnline(onlineVal === 'true');
+          if ((cached as any).partnerType === 'customer' || (cached as any).role === 'customer') {
+            await providerAuthService.logout();
+            setProvider(null);
+          } else {
+            setProvider(cached);
+            // Load online status
+            const onlineVal = await AsyncStorage.getItem('nexora_provider_is_online');
+            setIsOnline(onlineVal === 'true');
+          }
+        } else if (token && !cached) {
+          await providerAuthService.logout();
+          setProvider(null);
         }
 
         // Immediately sync fresh profile from server so permissions & partnerType are never stale
@@ -49,6 +57,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             .then((fresh) => {
               if (fresh) {
                 setProvider(fresh);
+              } else {
+                setProvider(null);
               }
             })
             .catch((err) => {
