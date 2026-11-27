@@ -25,7 +25,8 @@ import {
   Plus,
   Pencil,
   Sparkles,
-  RotateCcw
+  RotateCcw,
+  Percent
 } from 'lucide-react-native';
 import { NexoraColors, Radius, Shadows } from '@/constants/theme';
 import { StatusBadge } from '@/components/common/StatusBadge';
@@ -200,6 +201,14 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
                     <Text style={styles.comparePriceVal}>${Number(product.compareAtPrice).toFixed(2)}</Text>
                   </View>
                 ) : null}
+              </View>
+
+              {/* Marketplace Take Rate Notice */}
+              <View style={styles.commissionNoticeBox}>
+                <Percent size={13} color="#c2410c" />
+                <Text style={styles.commissionNoticeText}>
+                  Nexora Storefront Fee: {settings.productCommissionRate || 8}% is charged on buyer checkout orders. Net {(100 - (settings.productCommissionRate || 8))}% deposited directly via Stripe.
+                </Text>
               </View>
             </View>
 
@@ -820,7 +829,25 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '800',
     color: '#ffffff'
-  }
+  },
+  commissionNoticeBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#fff7ed',
+    borderWidth: 1,
+    borderColor: '#fed7aa',
+    borderRadius: Radius.md,
+    padding: 10,
+    marginTop: 12,
+  },
+  commissionNoticeText: {
+    fontSize: 11,
+    color: '#c2410c',
+    fontWeight: '600',
+    flex: 1,
+    lineHeight: 15,
+  },
 });
 
 export default ProductDetailsModal;

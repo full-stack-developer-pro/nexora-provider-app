@@ -22,11 +22,13 @@ import {
   ShieldCheck,
   CheckCircle2,
   AlertTriangle,
-  Pencil
+  Pencil,
+  Percent
 } from 'lucide-react-native';
 import { NexoraColors, Radius, Shadows } from '@/constants/theme';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { ServiceOffering } from '@/services/providerServiceService';
+import { useSystemSettings } from '@/context/SystemSettingsContext';
 
 interface ServiceDetailsModalProps {
   visible: boolean;
@@ -43,7 +45,10 @@ export const ServiceDetailsModal: React.FC<ServiceDetailsModalProps> = ({
   onDelete,
   onEdit
 }) => {
+  const { settings } = useSystemSettings();
   if (!service) return null;
+
+  const serviceCommission = settings.serviceCommissionRate || 10;
 
   const primaryImage =
     service.images?.find((img) => img.isPrimary)?.url ||
@@ -148,6 +153,14 @@ export const ServiceDetailsModal: React.FC<ServiceDetailsModalProps> = ({
                     </Text>
                   </View>
                 </View>
+              </View>
+
+              {/* Platform Take Rate Notice */}
+              <View style={styles.commissionNoticeBox}>
+                <Percent size={13} color="#084e8a" />
+                <Text style={styles.commissionNoticeText}>
+                  Nexora Platform Fee: {serviceCommission}% is charged on completed customer bookings upon satisfaction. Net {(100 - serviceCommission)}% deposited directly via Stripe.
+                </Text>
               </View>
             </View>
 
@@ -599,7 +612,25 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '800',
     color: '#ffffff'
-  }
+  },
+  commissionNoticeBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#f0f9ff',
+    borderWidth: 1,
+    borderColor: '#bae6fd',
+    borderRadius: Radius.md,
+    padding: 10,
+    marginTop: 12,
+  },
+  commissionNoticeText: {
+    fontSize: 11,
+    color: '#0369a1',
+    fontWeight: '600',
+    flex: 1,
+    lineHeight: 15,
+  },
 });
 
 export default ServiceDetailsModal;

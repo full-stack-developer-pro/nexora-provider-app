@@ -36,16 +36,24 @@ import { CategoryIcon } from '@/components/common/CategoryIcon';
 import { ProfileSkeleton } from '@/components/common/NexoraShimmer';
 import { EditProfileModal } from '@/components/profile/EditProfileModal';
 import stripeConnectService, { StripeOnboardingStatus } from '@/services/stripeConnectService';
+import { useSystemSettings } from '@/context/SystemSettingsContext';
+import { Percent } from 'lucide-react-native';
 
 export default function ProfileScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { provider, logout } = useAuth();
+  const { settings } = useSystemSettings();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [stripeStatus, setStripeStatus] = useState<StripeOnboardingStatus | null>(null);
   const [stripeConnecting, setStripeConnecting] = useState(false);
+
+  const partnerType = provider?.partnerType || 'service_provider';
+  const isServiceProvider = partnerType === 'service_provider';
+  const isProductSeller = partnerType === 'product_seller';
+  const isHybrid = partnerType === 'both' || (!isServiceProvider && !isProductSeller);
 
   const fetchStripeStatus = useCallback(async () => {
     try {
@@ -245,6 +253,23 @@ export default function ProfileScreen() {
           <Text style={styles.cardDesc}>
             Earnings from completed service jobs are deposited directly to your bank account via Stripe Express.
           </Text>
+
+          {/* Active Marketplace Commission Schedule */}
+          <View style={styles.commissionPillRow}>
+            <View style={styles.commissionPill}>
+              <Percent size={12} color="#084e8a" />
+              <Text style={styles.commissionPillText}>
+                {isHybrid
+                  ? `Take Rates: ${settings.serviceCommissionRate}% Services • ${settings.productCommissionRate}% Goods`
+                  : isServiceProvider
+                  ? `Service Booking Commission: ${settings.serviceCommissionRate}%`
+                  : `Storefront Products Commission: ${settings.productCommissionRate}%`}
+              </Text>
+            </View>
+            <Text style={styles.commissionPillSub}>
+              Direct deposit clearance: {settings.escrowHoldDays || 3} days via Stripe Express
+            </Text>
+          </View>
 
           {stripeStatus?.onboarded ? (
             <View style={styles.stripeStatusActiveBanner}>
@@ -712,5 +737,30 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     color: '#6366f1',
+  },
+  commissionPillRow: {
+    backgroundColor: '#f8fafc',
+    borderRadius: Radius.md,
+    padding: 10,
+    marginTop: 10,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  commissionPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 4,
+  },
+  commissionPillText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#084e8a',
+  },
+  commissionPillSub: {
+    fontSize: 11,
+    color: NexoraColors.textSecondary,
+    marginLeft: 18,
   },
 });

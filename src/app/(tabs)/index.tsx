@@ -40,16 +40,20 @@ import { CategoryIcon } from '@/components/common/CategoryIcon';
 import { JobCardSkeleton } from '@/components/common/NexoraShimmer';
 import { providerBookingService, ProviderJob } from '@/services/bookingService';
 import stripeConnectService from '@/services/stripeConnectService';
+import { useSystemSettings } from '@/context/SystemSettingsContext';
 
 export default function DispatchesScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { provider, isOnline, toggleOnlineStatus } = useAuth();
+  const { settings } = useSystemSettings();
   const [loading, setLoading] = useState(true);
   const [activeJobs, setActiveJobs] = useState<ProviderJob[]>([]);
   const [completedToday, setCompletedToday] = useState(1);
   const [refreshing, setRefreshing] = useState(false);
   const [stripeOnboarded, setStripeOnboarded] = useState<boolean | null>(null);
+
+  const serviceCommission = settings.serviceCommissionRate || 10;
 
   const fetchJobs = useCallback(async () => {
     try {
@@ -148,13 +152,15 @@ export default function DispatchesScreen() {
 
   const handleCompleteJob = async (job: ProviderJob) => {
     const jobId = job._id || job.id || '';
+    const num = parseFloat(String(job.priceEstimate).replace(/[^0-9.]/g, ''));
+    const net = !isNaN(num) && num > 0 ? (num * ((100 - serviceCommission) / 100)).toFixed(2) : null;
     Alert.alert(
       'Complete Service Job',
-      `Confirm completion for booking #${job.bookingNumber || jobId}? Settle payment directly with customer (${job.priceEstimate}).`,
+      `Confirm completion for booking #${job.bookingNumber || jobId}?\n\nGross Customer Total: ${job.priceEstimate}\nNexora Platform Fee: ${serviceCommission}%\nEstimated Net Payout: ${net ? '$' + net : 'calculating...'} via Stripe.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Confirm & Complete',
+          text: 'Confirm & Settle',
           onPress: async () => {
             setActiveJobs((prev) => prev.filter((j) => j._id !== jobId && j.id !== jobId));
             setCompletedToday((c) => c + 1);
@@ -165,7 +171,7 @@ export default function DispatchesScreen() {
             }
             Alert.alert(
               'Job Completed! 🎉',
-              'Payment settled with customer. Service certified in records.'
+              `Payment confirmed. Net payout of ${net ? '$' + net : 'funds'} will clear to your linked Stripe account in ${settings.escrowHoldDays || 3} days.`
             );
           },
         },
@@ -368,6 +374,18 @@ export default function DispatchesScreen() {
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
                     <Text style={styles.jobPrice}>{job.priceEstimate}</Text>
+                    {(() => {
+                      const num = parseFloat(String(job.priceEstimate).replace(/[^0-9.]/g, ''));
+                      if (!isNaN(num) && num > 0) {
+                        const net = num * ((100 - serviceCommission) / 100);
+                        return (
+                          <Text style={styles.jobNetPayout}>
+                            Net: ${net.toFixed(2)} ({serviceCommission}% fee)
+                          </Text>
+                        );
+                      }
+                      return null;
+                    })()}
                     <View
                       style={[
                         styles.jobStatusPill,
@@ -691,6 +709,13 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '800',
     color: NexoraColors.primary,
+  },
+  jobNetPayout: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: NexoraColors.statusApproved,
+    marginTop: 1,
+    marginBottom: 2,
   },
   jobServiceName: {
     fontSize: 14,
