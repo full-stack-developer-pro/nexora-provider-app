@@ -9,7 +9,7 @@ import {
   Platform,
   RefreshControl,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import {
   User,
   ShieldCheck,
@@ -55,6 +55,12 @@ export default function ProfileScreen() {
       // Non-blocking
     }
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchStripeStatus();
+    }, [fetchStripeStatus])
+  );
 
   React.useEffect(() => {
     fetchStripeStatus();
