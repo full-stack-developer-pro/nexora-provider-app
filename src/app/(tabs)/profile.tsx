@@ -23,7 +23,10 @@ import {
   LogOut,
   Building,
   Star,
-  Pencil
+  Pencil,
+  CreditCard,
+  ExternalLink,
+  AlertCircle
 } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
 import { NexoraColors, Radius, Shadows } from '@/constants/theme';
@@ -32,6 +35,7 @@ import { StatusBadge } from '@/components/common/StatusBadge';
 import { CategoryIcon } from '@/components/common/CategoryIcon';
 import { ProfileSkeleton } from '@/components/common/NexoraShimmer';
 import { EditProfileModal } from '@/components/profile/EditProfileModal';
+import stripeConnectService, { StripeOnboardingStatus } from '@/services/stripeConnectService';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -40,20 +44,54 @@ export default function ProfileScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [editModalOpen, setEditModalOpen] = useState(false);
+  const [stripeStatus, setStripeStatus] = useState<StripeOnboardingStatus | null>(null);
+  const [stripeConnecting, setStripeConnecting] = useState(false);
+
+  const fetchStripeStatus = useCallback(async () => {
+    try {
+      const status = await stripeConnectService.getStatus();
+      setStripeStatus(status);
+    } catch {
+      // Non-blocking
+    }
+  }, []);
 
   React.useEffect(() => {
+    fetchStripeStatus();
     const timer = setTimeout(() => {
       setLoading(false);
     }, 450);
     return () => clearTimeout(timer);
-  }, []);
+  }, [fetchStripeStatus]);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
-    setTimeout(() => {
-      setRefreshing(false);
-    }, 700);
-  }, []);
+    fetchStripeStatus().finally(() => {
+      setTimeout(() => {
+        setRefreshing(false);
+      }, 700);
+    });
+  }, [fetchStripeStatus]);
+
+  const handleStartStripeOnboarding = async () => {
+    setStripeConnecting(true);
+    try {
+      const res = await stripeConnectService.startOnboardingFlow('US');
+      if (res.status) {
+        setStripeStatus(res.status);
+      }
+      if (res.status?.onboarded) {
+        Alert.alert(
+          'Payouts Enabled',
+          'Your direct Stripe payout account is fully verified and ready to receive customer booking funds!'
+        );
+      }
+    } catch (err: any) {
+      Alert.alert('Stripe Setup', err?.message || 'Unable to open Stripe onboarding. Please try again.');
+    } finally {
+      setStripeConnecting(false);
+    }
+  };
 
   const handleLogout = () => {
     Alert.alert('Sign Out', 'Are you sure you want to log out of your partner account?', [
@@ -190,6 +228,61 @@ export default function ProfileScreen() {
               </View>
             ))}
           </View>
+        </View>
+
+        {/* Direct Payouts & Stripe Connect */}
+        <View style={styles.card}>
+          <View style={styles.cardTitleRow}>
+            <CreditCard size={18} color="#6366f1" />
+            <Text style={styles.cardTitle}>Direct Payouts & Stripe Connect</Text>
+          </View>
+          <Text style={styles.cardDesc}>
+            Earnings from completed service jobs are deposited directly to your bank account via Stripe Express.
+          </Text>
+
+          {stripeStatus?.onboarded ? (
+            <View style={styles.stripeStatusActiveBanner}>
+              <View style={styles.stripeStatusRow}>
+                <CheckCircle2 size={18} color="#059669" />
+                <Text style={styles.stripeStatusActiveText}>Direct Payouts Enabled</Text>
+              </View>
+              <Text style={styles.stripeSubDetail}>
+                Direct deposits active • Eligible to receive customer bookings and automatic job transfers.
+              </Text>
+              <TouchableOpacity
+                style={styles.stripeSecondaryBtn}
+                onPress={handleStartStripeOnboarding}
+                disabled={stripeConnecting}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.stripeSecondaryBtnText}>
+                  {stripeConnecting ? 'Opening Portal...' : 'Manage Stripe Express Dashboard'}
+                </Text>
+                <ExternalLink size={14} color="#6366f1" />
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View style={styles.stripeStatusWarningBanner}>
+              <View style={styles.stripeStatusRow}>
+                <AlertCircle size={18} color="#d97706" />
+                <Text style={styles.stripeStatusWarningText}>Payout Onboarding Required</Text>
+              </View>
+              <Text style={styles.stripeSubDetail}>
+                Customers cannot book your services until your Stripe payout account is connected. Complete setup in 2 minutes.
+              </Text>
+              <TouchableOpacity
+                style={styles.stripePrimaryBtn}
+                onPress={handleStartStripeOnboarding}
+                disabled={stripeConnecting}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.stripePrimaryBtnText}>
+                  {stripeConnecting ? 'Opening Secure Portal...' : 'Connect Stripe Account Now'}
+                </Text>
+                <ChevronRight size={16} color="#ffffff" />
+              </TouchableOpacity>
+            </View>
+          )}
         </View>
 
         {/* Compliance & Audit Credentials */}
@@ -539,5 +632,79 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: NexoraColors.statusRejected,
+  },
+  cardDesc: {
+    fontSize: 12,
+    color: NexoraColors.textSecondary,
+    marginBottom: 12,
+    lineHeight: 18,
+  },
+  stripeStatusActiveBanner: {
+    backgroundColor: '#ecfdf5',
+    borderColor: '#a7f3d0',
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    padding: 14,
+  },
+  stripeStatusWarningBanner: {
+    backgroundColor: '#fffbeb',
+    borderColor: '#fde68a',
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    padding: 14,
+  },
+  stripeStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 6,
+  },
+  stripeStatusActiveText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#065f46',
+  },
+  stripeStatusWarningText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#92400e',
+  },
+  stripeSubDetail: {
+    fontSize: 12,
+    color: '#475569',
+    lineHeight: 17,
+    marginBottom: 12,
+  },
+  stripePrimaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#6366f1',
+    borderRadius: Radius.sm,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    gap: 8,
+  },
+  stripePrimaryBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#ffffff',
+  },
+  stripeSecondaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#ffffff',
+    borderColor: '#6366f1',
+    borderWidth: 1,
+    borderRadius: Radius.sm,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    gap: 8,
+  },
+  stripeSecondaryBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#6366f1',
   },
 });

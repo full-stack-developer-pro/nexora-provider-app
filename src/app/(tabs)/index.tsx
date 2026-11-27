@@ -27,8 +27,10 @@ import {
   CheckCircle2,
   Car,
   FileText,
+  AlertCircle
 } from 'lucide-react-native';
 import { Linking } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/context/AuthContext';
 import { NexoraColors, Radius, Shadows } from '@/constants/theme';
@@ -37,20 +39,29 @@ import { StatusBadge } from '@/components/common/StatusBadge';
 import { CategoryIcon } from '@/components/common/CategoryIcon';
 import { JobCardSkeleton } from '@/components/common/NexoraShimmer';
 import { providerBookingService, ProviderJob } from '@/services/bookingService';
+import stripeConnectService from '@/services/stripeConnectService';
 
 export default function DispatchesScreen() {
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { provider, isOnline, toggleOnlineStatus } = useAuth();
   const [loading, setLoading] = useState(true);
   const [activeJobs, setActiveJobs] = useState<ProviderJob[]>([]);
   const [completedToday, setCompletedToday] = useState(1);
   const [refreshing, setRefreshing] = useState(false);
+  const [stripeOnboarded, setStripeOnboarded] = useState<boolean | null>(null);
 
   const fetchJobs = useCallback(async () => {
     try {
-      const jobs = await providerBookingService.getProviderBookings('active');
+      const [jobs, stripeStatus] = await Promise.all([
+        providerBookingService.getProviderBookings('active').catch(() => []),
+        stripeConnectService.getStatus().catch(() => null),
+      ]);
       if (jobs && jobs.length > 0) {
         setActiveJobs(jobs);
+      }
+      if (stripeStatus) {
+        setStripeOnboarded(stripeStatus.onboarded);
       }
     } catch (err) {
       console.warn('Failed to load dispatches:', err);
@@ -245,6 +256,29 @@ export default function DispatchesScreen() {
           />
         }
       >
+        {/* Stripe Payouts Required Banner */}
+        {stripeOnboarded === false && (
+          <TouchableOpacity
+            style={styles.stripeNoticeBanner}
+            onPress={() => router.push('/(tabs)/profile')}
+            activeOpacity={0.85}
+          >
+            <View style={styles.stripeNoticeLeft}>
+              <AlertCircle size={20} color="#d97706" />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.stripeNoticeTitle}>Stripe Payout Setup Required</Text>
+                <Text style={styles.stripeNoticeSubtitle}>
+                  Customers cannot book your services until your direct deposit account is connected.
+                </Text>
+              </View>
+            </View>
+            <View style={styles.stripeNoticeAction}>
+              <Text style={styles.stripeNoticeActionText}>Set Up</Text>
+              <ChevronRight size={14} color="#b45309" />
+            </View>
+          </TouchableOpacity>
+        )}
+
         {/* KPI Summary Cards */}
         <View style={styles.kpiRow}>
           <View style={styles.kpiCard}>
@@ -805,5 +839,48 @@ const styles = StyleSheet.create({
     color: NexoraColors.textMuted,
     textAlign: 'center',
     lineHeight: 18,
+  },
+  stripeNoticeBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#fffbeb',
+    borderColor: '#fde68a',
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    padding: 12,
+    marginBottom: 16,
+    gap: 10,
+  },
+  stripeNoticeLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  stripeNoticeTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#92400e',
+    marginBottom: 2,
+  },
+  stripeNoticeSubtitle: {
+    fontSize: 11,
+    color: '#78350f',
+    lineHeight: 15,
+  },
+  stripeNoticeAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    backgroundColor: '#fef3c7',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: Radius.sm,
+  },
+  stripeNoticeActionText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#b45309',
   },
 });
