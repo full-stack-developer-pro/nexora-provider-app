@@ -9,6 +9,9 @@ import {
   Alert,
   Platform,
   RefreshControl,
+  Modal,
+  TextInput,
+  ActivityIndicator,
 } from 'react-native';
 import {
   MapPin,
@@ -27,12 +30,16 @@ import {
   CheckCircle2,
   Car,
   FileText,
-  AlertCircle
+  AlertCircle,
+  PlusCircle
 } from 'lucide-react-native';
 import { Linking } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { io, Socket } from 'socket.io-client';
 import { useAuth } from '@/context/AuthContext';
+import { API_BASE_URL } from '@/services/api';
 import { NexoraColors, Radius, Shadows } from '@/constants/theme';
 import { NexoraLogo } from '@/components/common/NexoraLogo';
 import { StatusBadge } from '@/components/common/StatusBadge';
@@ -52,6 +59,10 @@ export default function DispatchesScreen() {
   const [completedToday, setCompletedToday] = useState(1);
   const [refreshing, setRefreshing] = useState(false);
   const [stripeOnboarded, setStripeOnboarded] = useState<boolean | null>(null);
+  const [overtimeJob, setOvertimeJob] = useState<ProviderJob | null>(null);
+  const [extraHoursInput, setExtraHoursInput] = useState<number>(1);
+  const [overtimeNote, setOvertimeNote] = useState('');
+  const [submittingOvertime, setSubmittingOvertime] = useState(false);
 
   const serviceCommission = settings.serviceCommissionRate || 10;
 
@@ -83,6 +94,72 @@ export default function DispatchesScreen() {
   React.useEffect(() => {
     fetchJobs();
   }, [fetchJobs]);
+
+  // Real-time Socket.IO listener for overtime approvals/declines
+  React.useEffect(() => {
+    let socket: Socket | null = null;
+    let isMounted = true;
+
+    const connectSocket = async () => {
+      try {
+        const token = await AsyncStorage.getItem('nexora_provider_token');
+        if (!token || !isMounted) return;
+        const socketUrl = API_BASE_URL.replace(/\/api\/?$/, '');
+        socket = io(socketUrl, {
+          auth: { token },
+          transports: ['websocket', 'polling'],
+        });
+
+        socket.on('booking:overtime_paid', (data: any) => {
+          Alert.alert(
+            'Overtime Approved & Paid!',
+            `Customer approved +${data?.charge?.hours} hr(s) ($${Number(data?.charge?.baseAmount || 0).toFixed(2)}) for ${data?.bookingNumber}. It has been added to your payout.`
+          );
+          fetchJobs();
+        });
+
+        socket.on('booking:overtime_declined', (data: any) => {
+          Alert.alert(
+            'Overtime Request Declined',
+            `Customer declined the +${data?.charge?.hours} hr(s) request for ${data?.bookingNumber}.`
+          );
+          fetchJobs();
+        });
+      } catch {
+        // Ignore socket connection errors
+      }
+    };
+
+    connectSocket();
+    return () => {
+      isMounted = false;
+      if (socket) socket.disconnect();
+    };
+  }, [fetchJobs]);
+
+  const handleSubmitOvertime = async () => {
+    if (!overtimeJob) return;
+    setSubmittingOvertime(true);
+    try {
+      await providerBookingService.requestOvertimeHours(
+        overtimeJob._id,
+        extraHoursInput,
+        overtimeNote
+      );
+      Alert.alert(
+        'Request Sent',
+        `Customer has been notified in real time to approve +${extraHoursInput} extra hr(s).`
+      );
+      setOvertimeJob(null);
+      setOvertimeNote('');
+      setExtraHoursInput(1);
+      await fetchJobs();
+    } catch (err: any) {
+      Alert.alert('Request Failed', err?.message || 'Unable to send overtime request.');
+    } finally {
+      setSubmittingOvertime(false);
+    }
+  };
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -439,6 +516,56 @@ export default function DispatchesScreen() {
                       </Text>
                     </View>
                   ) : null}
+
+                  {/* Overtime / Extra Hours Badges */}
+                  {Array.isArray(job.extraCharges) && job.extraCharges.length > 0 && (
+                    <View style={{ marginTop: 6, gap: 4 }}>
+                      {job.extraCharges.map((chg) => (
+                        <View
+                          key={chg._id}
+                          style={[
+                            styles.overtimePill,
+                            chg.status === 'paid'
+                              ? styles.overtimePillPaid
+                              : chg.status === 'declined'
+                              ? styles.overtimePillDeclined
+                              : styles.overtimePillPending,
+                          ]}
+                        >
+                          <Clock
+                            size={12}
+                            color={
+                              chg.status === 'paid'
+                                ? '#059669'
+                                : chg.status === 'declined'
+                                ? '#dc2626'
+                                : '#d97706'
+                            }
+                          />
+                          <Text
+                            style={[
+                              styles.overtimePillText,
+                              {
+                                color:
+                                  chg.status === 'paid'
+                                    ? '#065f46'
+                                    : chg.status === 'declined'
+                                    ? '#991b1b'
+                                    : '#92400e',
+                              },
+                            ]}
+                          >
+                            +{chg.hours} hr(s) (${Number(chg.baseAmount).toFixed(2)}) •{' '}
+                            {chg.status === 'paid'
+                              ? 'Approved & Paid'
+                              : chg.status === 'declined'
+                              ? 'Declined by Customer'
+                              : 'Awaiting Customer Approval'}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  )}
                 </View>
 
                 {/* Stage-Based Action Buttons */}
@@ -499,14 +626,33 @@ export default function DispatchesScreen() {
                   )}
 
                   {isOnSite && (
-                    <TouchableOpacity
-                      style={styles.completeBtn}
-                      onPress={() => handleCompleteJob(job)}
-                      activeOpacity={0.85}
-                    >
-                      <CheckCircle2 size={16} color="#ffffff" />
-                      <Text style={styles.actionBtnText}>Complete Job & Collect Payment</Text>
-                    </TouchableOpacity>
+                    <View style={{ flex: 1, gap: 8 }}>
+                      {job.pricingType === 'hourly' &&
+                        !(job.extraCharges || []).some((c) => c.status === 'pending') && (
+                          <TouchableOpacity
+                            style={styles.overtimeBtn}
+                            onPress={() => {
+                              setOvertimeJob(job);
+                              setExtraHoursInput(1);
+                              setOvertimeNote('');
+                            }}
+                            activeOpacity={0.8}
+                          >
+                            <PlusCircle size={16} color={NexoraColors.primary} />
+                            <Text style={styles.overtimeBtnText}>
+                              Log Extra Hours (${Number(job.hourlyRate || 0).toFixed(0)}/hr)
+                            </Text>
+                          </TouchableOpacity>
+                        )}
+                      <TouchableOpacity
+                        style={styles.completeBtn}
+                        onPress={() => handleCompleteJob(job)}
+                        activeOpacity={0.85}
+                      >
+                        <CheckCircle2 size={16} color="#ffffff" />
+                        <Text style={styles.actionBtnText}>Complete Job & Collect Payment</Text>
+                      </TouchableOpacity>
+                    </View>
                   )}
                 </View>
               </View>
@@ -514,6 +660,82 @@ export default function DispatchesScreen() {
           })
         )}
       </ScrollView>
+
+      {/* Log Extra Hours Modal */}
+      <Modal
+        visible={Boolean(overtimeJob)}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setOvertimeJob(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Log Extra Hours</Text>
+              <TouchableOpacity onPress={() => setOvertimeJob(null)}>
+                <X size={20} color="#64748b" />
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.modalSubtitle}>
+              {overtimeJob?.serviceName} • ${Number(overtimeJob?.hourlyRate || 0).toFixed(2)}/hr
+            </Text>
+
+            <Text style={styles.modalLabel}>Select Additional Hours</Text>
+            <View style={styles.hourChipsRow}>
+              {[0.5, 1, 1.5, 2, 3].map((hr) => (
+                <TouchableOpacity
+                  key={hr}
+                  style={[
+                    styles.hourChip,
+                    extraHoursInput === hr && styles.hourChipActive,
+                  ]}
+                  onPress={() => setExtraHoursInput(hr)}
+                >
+                  <Text
+                    style={[
+                      styles.hourChipText,
+                      extraHoursInput === hr && styles.hourChipTextActive,
+                    ]}
+                  >
+                    +{hr} hr
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={styles.modalLabel}>Work Note for Customer (Optional)</Text>
+            <TextInput
+              style={styles.modalInput}
+              placeholder="e.g., Additional pipe replacement required..."
+              placeholderTextColor="#94a3b8"
+              value={overtimeNote}
+              onChangeText={setOvertimeNote}
+              multiline
+            />
+
+            <View style={styles.payoutPreviewBox}>
+              <Text style={styles.payoutPreviewLabel}>Your Extra Payout:</Text>
+              <Text style={styles.payoutPreviewVal}>
+                +${(Number(overtimeJob?.hourlyRate || 0) * extraHoursInput).toFixed(2)}
+              </Text>
+            </View>
+
+            <TouchableOpacity
+              style={styles.modalSubmitBtn}
+              disabled={submittingOvertime}
+              onPress={handleSubmitOvertime}
+            >
+              {submittingOvertime ? (
+                <ActivityIndicator color="#ffffff" size="small" />
+              ) : (
+                <Text style={styles.modalSubmitBtnText}>
+                  Send Approval Request to Customer
+                </Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -913,5 +1135,150 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#b45309',
+  },
+  overtimePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  overtimePillPending: {
+    backgroundColor: '#fffbeb',
+    borderColor: '#fde68a',
+  },
+  overtimePillPaid: {
+    backgroundColor: '#ecfdf5',
+    borderColor: '#a7f3d0',
+  },
+  overtimePillDeclined: {
+    backgroundColor: '#fef2f2',
+    borderColor: '#fecaca',
+  },
+  overtimePillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    flex: 1,
+  },
+  overtimeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 11,
+    borderRadius: Radius.md,
+    backgroundColor: '#eff6ff',
+    borderWidth: 1,
+    borderColor: '#bfdbfe',
+  },
+  overtimeBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: NexoraColors.primary,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(4, 20, 39, 0.55)',
+    justifyContent: 'flex-end',
+  },
+  modalCard: {
+    backgroundColor: '#ffffff',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 22,
+    paddingBottom: 34,
+    gap: 12,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+  modalSubtitle: {
+    fontSize: 13,
+    color: '#64748b',
+    fontWeight: '600',
+  },
+  modalLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#334155',
+    marginTop: 4,
+  },
+  hourChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  hourChip: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    backgroundColor: '#f1f5f9',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  hourChipActive: {
+    backgroundColor: NexoraColors.primary,
+    borderColor: NexoraColors.primary,
+  },
+  hourChipText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#334155',
+  },
+  hourChipTextActive: {
+    color: '#ffffff',
+  },
+  modalInput: {
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 10,
+    padding: 12,
+    fontSize: 13,
+    color: '#0f172a',
+    minHeight: 70,
+    textAlignVertical: 'top',
+  },
+  payoutPreviewBox: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#ecfdf5',
+    padding: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#a7f3d0',
+  },
+  payoutPreviewLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#065f46',
+  },
+  payoutPreviewVal: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: '#059669',
+  },
+  modalSubmitBtn: {
+    backgroundColor: NexoraColors.primary,
+    paddingVertical: 14,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 4,
+  },
+  modalSubmitBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#ffffff',
   },
 });

@@ -24,6 +24,19 @@ export interface ProviderJob {
   status: ProviderJobStatus;
   statusLabel?: string;
   notes?: string;
+  pricingType?: 'hourly' | 'fixed' | 'package';
+  hourlyRate?: number;
+  extraHours?: number;
+  extraCharges?: Array<{
+    _id: string;
+    hours: number;
+    rate: number;
+    baseAmount: number;
+    platformFee: number;
+    totalAmount: number;
+    note?: string;
+    status: 'pending' | 'paid' | 'declined';
+  }>;
 }
 
 const FALLBACK_JOBS: ProviderJob[] = [
@@ -90,6 +103,10 @@ export const providerBookingService = {
           status: b.status,
           statusLabel: b.statusLabel,
           notes: b.notes,
+          pricingType: b.pricing?.pricingType || b.service?.pricingType || 'fixed',
+          hourlyRate: Number(b.pricing?.basePrice || b.service?.price || 0),
+          extraHours: Number(b.pricing?.extraHours || 0),
+          extraCharges: b.pricing?.extraCharges || [],
         }));
       }
       return FALLBACK_JOBS;
@@ -113,6 +130,21 @@ export const providerBookingService = {
       console.warn('Failed to update job status on server:', err?.message || err);
       throw err;
     }
+  },
+
+  /**
+   * Request overtime / extra hours on an hourly job
+   */
+  requestOvertimeHours: async (
+    bookingId: string,
+    hours: number,
+    note?: string
+  ): Promise<any> => {
+    const res: any = await apiClient.post(`/bookings/${bookingId}/overtime`, {
+      hours,
+      note: note || '',
+    });
+    return res?.data || res;
   },
 };
 
