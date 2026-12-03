@@ -31,7 +31,8 @@ import {
   Car,
   FileText,
   AlertCircle,
-  PlusCircle
+  PlusCircle,
+  Package
 } from 'lucide-react-native';
 import { Linking } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -63,6 +64,14 @@ export default function DispatchesScreen() {
   const [extraHoursInput, setExtraHoursInput] = useState<number>(1);
   const [overtimeNote, setOvertimeNote] = useState('');
   const [submittingOvertime, setSubmittingOvertime] = useState(false);
+  const [jobFilter, setJobFilter] = useState<'all' | 'urgent' | 'confirmed' | 'in_progress'>('all');
+
+  const filteredJobs = React.useMemo(() => {
+    if (jobFilter === 'all') return activeJobs;
+    if (jobFilter === 'urgent') return activeJobs.filter((j) => j.urgency === 'high');
+    if (jobFilter === 'confirmed') return activeJobs.filter((j) => j.status === 'confirmed');
+    return activeJobs.filter((j) => ['dispatched', 'en_route', 'on_site'].includes(j.status));
+  }, [activeJobs, jobFilter]);
 
   const serviceCommission = settings.serviceCommissionRate || 10;
 
@@ -395,17 +404,98 @@ export default function DispatchesScreen() {
           </View>
         </View>
 
+        {/* Product Orders Shortcut (For Sellers & Hybrid Partners) */}
+        {provider?.partnerType !== 'service_provider' && (
+          <TouchableOpacity
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              backgroundColor: '#ffffff',
+              borderRadius: Radius.md,
+              padding: 14,
+              marginBottom: 16,
+              borderWidth: 1,
+              borderColor: '#bfdbfe',
+              ...(Shadows.card || {}),
+            }}
+            onPress={() => router.push('/orders' as any)}
+            activeOpacity={0.85}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 10,
+                  backgroundColor: '#eff6ff',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Package size={18} color={NexoraColors.primary} />
+              </View>
+              <View>
+                <Text style={{ fontSize: 14, fontWeight: '800', color: '#0f172a' }}>
+                  Product Orders &amp; Fulfillment
+                </Text>
+                <Text style={{ fontSize: 11, color: NexoraColors.textSecondary }}>
+                  Manage customer purchases, pickups &amp; shipping
+                </Text>
+              </View>
+            </View>
+            <ChevronRight size={18} color={NexoraColors.primary} />
+          </TouchableOpacity>
+        )}
+
         {/* Live Incoming Dispatch Radar */}
         <View style={styles.sectionHeader}>
           <View style={styles.sectionTitleRow}>
             <Text style={styles.sectionTitle}>Incoming Dispatch Requests</Text>
             <View style={styles.requestCountBadge}>
-              <Text style={styles.requestCountText}>{activeJobs.length}</Text>
+              <Text style={styles.requestCountText}>{filteredJobs.length}</Text>
             </View>
           </View>
           <Text style={styles.sectionSubtitle}>
             Matched with your verified trade specialties
           </Text>
+
+          {/* Filter Chips */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 8, marginTop: 10 }}
+          >
+            {[
+              { key: 'all', label: `All (${activeJobs.length})` },
+              { key: 'urgent', label: 'Urgent' },
+              { key: 'confirmed', label: 'New Requests' },
+              { key: 'in_progress', label: 'In Progress' },
+            ].map((f) => (
+              <TouchableOpacity
+                key={f.key}
+                style={{
+                  paddingVertical: 6,
+                  paddingHorizontal: 12,
+                  borderRadius: 999,
+                  backgroundColor: jobFilter === f.key ? NexoraColors.primary : '#ffffff',
+                  borderWidth: 1,
+                  borderColor: jobFilter === f.key ? NexoraColors.primary : '#e2e8f0',
+                }}
+                onPress={() => setJobFilter(f.key as any)}
+              >
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: '700',
+                    color: jobFilter === f.key ? '#ffffff' : '#475569',
+                  }}
+                >
+                  {f.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
         </View>
 
         {loading ? (
@@ -413,16 +503,20 @@ export default function DispatchesScreen() {
             <JobCardSkeleton />
             <JobCardSkeleton />
           </View>
-        ) : activeJobs.length === 0 ? (
+        ) : filteredJobs.length === 0 ? (
           <View style={styles.emptyState}>
             <Briefcase size={36} color={NexoraColors.textMuted} />
-            <Text style={styles.emptyTitle}>All caught up!</Text>
+            <Text style={styles.emptyTitle}>
+              {activeJobs.length === 0 ? 'All caught up!' : 'No matching dispatches'}
+            </Text>
             <Text style={styles.emptySubtitle}>
-              Keep your availability toggle ON to receive automated customer dispatches.
+              {activeJobs.length === 0
+                ? 'Keep your availability toggle ON to receive automated customer dispatches.'
+                : 'Try switching the filter chip above to view other dispatches.'}
             </Text>
           </View>
         ) : (
-          activeJobs.map((job) => {
+          filteredJobs.map((job) => {
             const jobId = job._id || job.id || '';
             const isConfirmed = job.status === 'confirmed' || (job.status as string) === 'pending_acceptance';
             const isDispatched = job.status === 'dispatched';

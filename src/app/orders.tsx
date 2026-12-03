@@ -25,6 +25,7 @@ import {
   MapPin,
   Phone,
   X,
+  Search,
 } from 'lucide-react-native';
 import sellerOrderService, { SellerOrder, SellerOrderStatus } from '@/services/orderService';
 import { API_BASE_URL } from '@/services/api';
@@ -38,6 +39,21 @@ export default function SellerOrdersScreen() {
   const [orders, setOrders] = useState<SellerOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [fulfillmentFilter, setFulfillmentFilter] = useState<'all' | 'delivery' | 'pickup'>('all');
+
+  const filteredOrders = React.useMemo(() => {
+    return orders.filter((o) => {
+      const matchType =
+        fulfillmentFilter === 'all' || o.fulfillmentType === fulfillmentFilter;
+      const q = searchQuery.trim().toLowerCase();
+      const matchSearch =
+        !q ||
+        o.orderNumber?.toLowerCase().includes(q) ||
+        o.customer?.name?.toLowerCase().includes(q);
+      return matchType && matchSearch;
+    });
+  }, [orders, fulfillmentFilter, searchQuery]);
 
   // Tracking modal for shipping
   const [shipModalOrder, setShipModalOrder] = useState<SellerOrder | null>(null);
@@ -138,6 +154,50 @@ export default function SellerOrdersScreen() {
         ))}
       </View>
 
+      {/* Search & Fulfillment Filters */}
+      <View style={styles.filterBar}>
+        <View style={styles.searchWrap}>
+          <Search size={15} color="#94a3b8" />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search Order # or buyer..."
+            placeholderTextColor="#94a3b8"
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+          />
+          {searchQuery ? (
+            <TouchableOpacity onPress={() => setSearchQuery('')}>
+              <X size={14} color="#64748b" />
+            </TouchableOpacity>
+          ) : null}
+        </View>
+        <View style={styles.filterChipsRow}>
+          {[
+            { key: 'all', label: 'All' },
+            { key: 'delivery', label: 'Delivery' },
+            { key: 'pickup', label: 'Pickup' },
+          ].map((ft) => (
+            <TouchableOpacity
+              key={ft.key}
+              style={[
+                styles.filterChip,
+                fulfillmentFilter === ft.key && styles.filterChipActive,
+              ]}
+              onPress={() => setFulfillmentFilter(ft.key as any)}
+            >
+              <Text
+                style={[
+                  styles.filterChipText,
+                  fulfillmentFilter === ft.key && styles.filterChipTextActive,
+                ]}
+              >
+                {ft.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </View>
+
       {loading ? (
         <ScrollView contentContainerStyle={styles.scrollContent}>
           <JobCardSkeleton />
@@ -149,16 +209,18 @@ export default function SellerOrdersScreen() {
           contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 30 }]}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         >
-          {orders.length === 0 ? (
+          {filteredOrders.length === 0 ? (
             <View style={styles.emptyBox}>
               <Package size={40} color="#94a3b8" />
               <Text style={styles.emptyTitle}>No {activeTab} Orders</Text>
               <Text style={styles.emptySub}>
-                Incoming product purchases from customers will appear here.
+                {orders.length === 0
+                  ? 'Incoming product purchases from customers will appear here.'
+                  : 'Try adjusting your search or fulfillment filter.'}
               </Text>
             </View>
           ) : (
-            orders.map((order) => {
+            filteredOrders.map((order) => {
               const netPayout = Number(
                 (order.pricing.itemsSubtotal + (order.pricing.deliveryFee || 0)).toFixed(2)
               );
@@ -374,6 +436,38 @@ const styles = StyleSheet.create({
   tabPillActive: { backgroundColor: NexoraColors.primary },
   tabText: { fontSize: 13, fontWeight: '700', color: '#475569' },
   tabTextActive: { color: '#ffffff' },
+  filterBar: {
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e2e8f0',
+    gap: 8,
+  },
+  searchWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  searchInput: { flex: 1, fontSize: 13, color: '#0f172a', padding: 0 },
+  filterChipsRow: { flexDirection: 'row', gap: 8 },
+  filterChip: {
+    paddingVertical: 5,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    backgroundColor: '#f1f5f9',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  filterChipActive: { backgroundColor: '#eff6ff', borderColor: '#93c5fd' },
+  filterChipText: { fontSize: 12, fontWeight: '700', color: '#475569' },
+  filterChipTextActive: { color: '#084e8a' },
   centerBox: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   scrollContent: { padding: 16, gap: 14 },
   emptyBox: { alignItems: 'center', paddingVertical: 60, gap: 8 },

@@ -26,7 +26,8 @@ import {
   Pencil,
   CreditCard,
   ExternalLink,
-  AlertCircle
+  AlertCircle,
+  Package
 } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
 import { NexoraColors, Radius, Shadows } from '@/constants/theme';
@@ -315,6 +316,28 @@ export default function ProfileScreen() {
             </View>
           )}
         </View>
+
+        {/* Storefront Orders Quick Link (For Sellers & Hybrid Partners) */}
+        {provider?.partnerType !== 'service_provider' && (
+          <TouchableOpacity
+            style={styles.card}
+            onPress={() => router.push('/orders' as any)}
+            activeOpacity={0.8}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Package size={20} color={NexoraColors.primary} />
+                <View>
+                  <Text style={styles.cardTitle}>Product Orders &amp; Fulfillment</Text>
+                  <Text style={{ fontSize: 12, color: NexoraColors.textMuted }}>
+                    Manage storefront purchases, shipping &amp; pickups
+                  </Text>
+                </View>
+              </View>
+              <ChevronRight size={18} color={NexoraColors.textMuted} />
+            </View>
+          </TouchableOpacity>
+        )}
 
         {/* Compliance & Audit Credentials */}
         <View style={styles.card}>
