@@ -419,7 +419,7 @@ export default function DispatchesScreen() {
               borderColor: '#bfdbfe',
               ...(Shadows.card || {}),
             }}
-            onPress={() => router.push('/orders' as any)}
+            onPress={() => router.push('/(tabs)/orders' as any)}
             activeOpacity={0.85}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

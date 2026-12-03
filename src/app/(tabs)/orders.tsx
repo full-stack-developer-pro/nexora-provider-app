@@ -129,7 +129,7 @@ export default function SellerOrdersScreen() {
   return (
     <View style={styles.container}>
       <StatusBar style="light" />
-      <View style={[styles.header, { paddingTop: Math.max(insets.top, 24) + 12 }]}>
+      <View style={[styles.header, { paddingTop: Math.max(insets.top, 24) + 16 }]}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
           <ArrowLeft size={20} color="#ffffff" />
         </TouchableOpacity>
@@ -206,7 +206,7 @@ export default function SellerOrdersScreen() {
         </ScrollView>
       ) : (
         <ScrollView
-          contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 30 }]}
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 95 }]}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         >
           {filteredOrders.length === 0 ? (
@@ -404,7 +404,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingBottom: 18,
+    paddingBottom: 16,
     backgroundColor: NexoraColors.midnightDark,
   },
   backBtn: {
@@ -415,7 +415,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: { fontSize: 18, fontWeight: '800', color: '#ffffff' },
+  headerTitle: { fontSize: 20, fontWeight: '800', color: '#ffffff' },
   headerSub: { fontSize: 12, color: '#cbd5e1', marginTop: 2 },
   tabsRow: {
     flexDirection: 'row',

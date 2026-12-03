@@ -537,7 +537,7 @@ export default function CatalogScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <TouchableOpacity
                 style={[styles.addBtn, { backgroundColor: 'rgba(255,255,255,0.16)' }]}
-                onPress={() => router.push('/orders' as any)}
+                onPress={() => router.push('/(tabs)/orders' as any)}
                 activeOpacity={0.8}
               >
                 <Package size={15} color="#38bdf8" strokeWidth={2.5} />

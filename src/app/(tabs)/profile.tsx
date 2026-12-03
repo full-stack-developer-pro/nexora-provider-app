@@ -321,7 +321,7 @@ export default function ProfileScreen() {
         {provider?.partnerType !== 'service_provider' && (
           <TouchableOpacity
             style={styles.card}
-            onPress={() => router.push('/orders' as any)}
+            onPress={() => router.push('/(tabs)/orders' as any)}
             activeOpacity={0.8}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
