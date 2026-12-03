@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   Image,
   RefreshControl,
-  ActivityIndicator,
   Alert,
   Modal,
   TextInput,
@@ -29,6 +28,7 @@ import {
 } from 'lucide-react-native';
 import sellerOrderService, { SellerOrder, SellerOrderStatus } from '@/services/orderService';
 import { API_BASE_URL } from '@/services/api';
+import { JobCardSkeleton } from '@/components/common/NexoraShimmer';
 import { NexoraColors, Radius, Shadows } from '@/constants/theme';
 
 export default function SellerOrdersScreen() {
@@ -111,14 +111,16 @@ export default function SellerOrdersScreen() {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      <StatusBar style="dark" />
-      <View style={styles.header}>
+    <View style={styles.container}>
+      <StatusBar style="light" />
+      <View style={[styles.header, { paddingTop: Math.max(insets.top, 24) + 12 }]}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <ArrowLeft size={20} color="#0f172a" />
+          <ArrowLeft size={20} color="#ffffff" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Product Orders &amp; Fulfillment</Text>
-        <View style={{ width: 38 }} />
+        <View style={{ flex: 1, marginLeft: 12 }}>
+          <Text style={styles.headerTitle}>Product Orders &amp; Fulfillment</Text>
+          <Text style={styles.headerSub}>Manage deliveries, pickups &amp; payouts</Text>
+        </View>
       </View>
 
       {/* Tabs */}
@@ -137,9 +139,11 @@ export default function SellerOrdersScreen() {
       </View>
 
       {loading ? (
-        <View style={styles.centerBox}>
-          <ActivityIndicator size="large" color={NexoraColors.primary} />
-        </View>
+        <ScrollView contentContainerStyle={styles.scrollContent}>
+          <JobCardSkeleton />
+          <JobCardSkeleton />
+          <JobCardSkeleton />
+        </ScrollView>
       ) : (
         <ScrollView
           contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 30 }]}
@@ -310,13 +314,18 @@ export default function SellerOrdersScreen() {
             <TouchableOpacity
               style={styles.primaryBtn}
               disabled={!shipModalOrder || updatingId === shipModalOrder?._id}
-              onPress={() =>
-                shipModalOrder &&
-                handleAdvanceStatus(shipModalOrder, 'shipped', {
-                  trackingNumber: trackingNumber.trim(),
-                  carrier: carrier.trim(),
-                })
-              }
+              onPress={() => {
+                if (!carrier.trim()) {
+                  Alert.alert('Carrier Required', 'Please enter the courier or carrier name.');
+                  return;
+                }
+                if (shipModalOrder) {
+                  handleAdvanceStatus(shipModalOrder, 'shipped', {
+                    trackingNumber: trackingNumber.trim(),
+                    carrier: carrier.trim(),
+                  });
+                }
+              }}
             >
               <Text style={styles.primaryBtnText}>Confirm Dispatch</Text>
             </TouchableOpacity>
@@ -332,22 +341,20 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#ffffff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
+    paddingBottom: 18,
+    backgroundColor: NexoraColors.midnightDark,
   },
   backBtn: {
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: '#f1f5f9',
+    backgroundColor: 'rgba(255,255,255,0.14)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: { fontSize: 16, fontWeight: '800', color: '#0f172a' },
+  headerTitle: { fontSize: 18, fontWeight: '800', color: '#ffffff' },
+  headerSub: { fontSize: 12, color: '#cbd5e1', marginTop: 2 },
   tabsRow: {
     flexDirection: 'row',
     gap: 8,
