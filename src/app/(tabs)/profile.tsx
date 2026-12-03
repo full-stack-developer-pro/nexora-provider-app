@@ -196,7 +196,11 @@ export default function ProfileScreen() {
             <View style={styles.metricItem}>
               <View style={styles.starRow}>
                 <Star size={13} color="#f59e0b" fill="#f59e0b" />
-                <Text style={styles.metricVal}>{provider?.rating || '4.95'}</Text>
+                <Text style={styles.metricVal}>
+                  {provider?.reviewsCount && provider.reviewsCount > 0 && provider?.rating
+                    ? Number(provider.rating).toFixed(1)
+                    : 'New'}
+                </Text>
               </View>
               <Text style={styles.metricLabel}>Rating</Text>
             </View>

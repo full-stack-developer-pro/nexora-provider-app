@@ -354,7 +354,9 @@ export default function ProviderServiceDetailScreen() {
                 <Sparkles size={16} color="#b45309" />
               </View>
               <Text style={styles.metricItemValue}>
-                {service.ratings?.average ? service.ratings.average.toFixed(1) : '5.0 ★'}
+                {service.ratings?.count && service.ratings.count > 0
+                  ? `${Number(service.ratings.average || 0).toFixed(1)} ★`
+                  : 'New'}
               </Text>
               <Text style={styles.metricItemLabel}>Quality Rating</Text>
             </View>

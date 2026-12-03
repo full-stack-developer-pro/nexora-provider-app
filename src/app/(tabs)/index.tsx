@@ -399,7 +399,11 @@ export default function DispatchesScreen() {
             <View style={[styles.kpiIconBox, { backgroundColor: '#fffbeb' }]}>
               <Star size={18} color="#f59e0b" fill="#f59e0b" />
             </View>
-            <Text style={styles.kpiValue}>{provider?.rating || '4.95'}</Text>
+            <Text style={styles.kpiValue}>
+              {provider?.reviewsCount && provider.reviewsCount > 0 && provider?.rating
+                ? Number(provider.rating).toFixed(1)
+                : 'New'}
+            </Text>
             <Text style={styles.kpiLabel}>Quality Score</Text>
           </View>
         </View>

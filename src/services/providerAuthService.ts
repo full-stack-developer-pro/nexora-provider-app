@@ -35,6 +35,7 @@ export interface ProviderProfile {
   documents: KYCDocument[];
   status: 'pending_approval' | 'approved' | 'rejected' | 'suspended';
   rating?: number;
+  reviewsCount?: number;
   completedJobs?: number;
   appliedAt?: string;
   bio?: string;
