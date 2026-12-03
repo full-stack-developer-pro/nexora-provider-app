@@ -1,0 +1,450 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  Image,
+  RefreshControl,
+  ActivityIndicator,
+  Alert,
+  Modal,
+  TextInput,
+} from 'react-native';
+import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { io, Socket } from 'socket.io-client';
+import {
+  ArrowLeft,
+  Package,
+  Truck,
+  Store,
+  CheckCircle2,
+  MapPin,
+  Phone,
+  X,
+} from 'lucide-react-native';
+import sellerOrderService, { SellerOrder, SellerOrderStatus } from '@/services/orderService';
+import { API_BASE_URL } from '@/services/api';
+import { NexoraColors, Radius, Shadows } from '@/constants/theme';
+
+export default function SellerOrdersScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const [activeTab, setActiveTab] = useState<'active' | 'completed' | 'cancelled'>('active');
+  const [orders, setOrders] = useState<SellerOrder[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  // Tracking modal for shipping
+  const [shipModalOrder, setShipModalOrder] = useState<SellerOrder | null>(null);
+  const [trackingNumber, setTrackingNumber] = useState('');
+  const [carrier, setCarrier] = useState('Local Courier');
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+
+  const fetchOrders = useCallback(async () => {
+    try {
+      const data = await sellerOrderService.getSellerOrders(activeTab);
+      setOrders(data);
+    } catch (err) {
+      console.warn('Failed to fetch seller orders:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, [activeTab]);
+
+  useEffect(() => {
+    setLoading(true);
+    fetchOrders();
+  }, [fetchOrders]);
+
+  // Real-time Socket.IO listener for new orders
+  useEffect(() => {
+    let socket: Socket | null = null;
+    let isMounted = true;
+    const connect = async () => {
+      try {
+        const token = await AsyncStorage.getItem('nexora_provider_token');
+        if (!token || !isMounted) return;
+        const socketUrl = API_BASE_URL.replace(/\/api\/?$/, '');
+        socket = io(socketUrl, { auth: { token }, transports: ['websocket', 'polling'] });
+        socket.on('order:new', (payload: any) => {
+          Alert.alert('New Product Order!', `Order ${payload?.orderNumber || ''} received.`);
+          if (isMounted) fetchOrders();
+        });
+      } catch {
+        // Ignore
+      }
+    };
+    connect();
+    return () => {
+      isMounted = false;
+      if (socket) socket.disconnect();
+    };
+  }, [fetchOrders]);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await fetchOrders();
+    setRefreshing(false);
+  };
+
+  const handleAdvanceStatus = async (
+    order: SellerOrder,
+    nextStatus: SellerOrderStatus,
+    extra?: { trackingNumber?: string; carrier?: string }
+  ) => {
+    setUpdatingId(order._id);
+    try {
+      await sellerOrderService.updateOrderStatus(order._id, nextStatus, extra);
+      setShipModalOrder(null);
+      setTrackingNumber('');
+      await fetchOrders();
+    } catch (err: any) {
+      Alert.alert('Update Failed', err?.message || 'Unable to update order status.');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  return (
+    <View style={[styles.container, { paddingTop: insets.top }]}>
+      <StatusBar style="dark" />
+      <View style={styles.header}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+          <ArrowLeft size={20} color="#0f172a" />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Product Orders &amp; Fulfillment</Text>
+        <View style={{ width: 38 }} />
+      </View>
+
+      {/* Tabs */}
+      <View style={styles.tabsRow}>
+        {(['active', 'completed', 'cancelled'] as const).map((t) => (
+          <TouchableOpacity
+            key={t}
+            style={[styles.tabPill, activeTab === t && styles.tabPillActive]}
+            onPress={() => setActiveTab(t)}
+          >
+            <Text style={[styles.tabText, activeTab === t && styles.tabTextActive]}>
+              {t === 'active' ? 'Active' : t === 'completed' ? 'Delivered' : 'Cancelled'}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {loading ? (
+        <View style={styles.centerBox}>
+          <ActivityIndicator size="large" color={NexoraColors.primary} />
+        </View>
+      ) : (
+        <ScrollView
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 30 }]}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        >
+          {orders.length === 0 ? (
+            <View style={styles.emptyBox}>
+              <Package size={40} color="#94a3b8" />
+              <Text style={styles.emptyTitle}>No {activeTab} Orders</Text>
+              <Text style={styles.emptySub}>
+                Incoming product purchases from customers will appear here.
+              </Text>
+            </View>
+          ) : (
+            orders.map((order) => {
+              const netPayout = Number(
+                (order.pricing.itemsSubtotal + (order.pricing.deliveryFee || 0)).toFixed(2)
+              );
+
+              return (
+                <View key={order._id} style={styles.orderCard}>
+                  <View style={styles.orderTop}>
+                    <View>
+                      <Text style={styles.orderNum}>{order.orderNumber}</Text>
+                      <Text style={styles.customerName}>
+                        Buyer: {order.customer?.name || 'Customer'}
+                      </Text>
+                    </View>
+                    <View style={styles.payoutBadge}>
+                      <Text style={styles.payoutText}>Payout: ${netPayout.toFixed(2)}</Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.metaStrip}>
+                    {order.fulfillmentType === 'pickup' ? (
+                      <Store size={14} color="#084e8a" />
+                    ) : (
+                      <Truck size={14} color="#084e8a" />
+                    )}
+                    <Text style={styles.metaText}>
+                      {order.fulfillmentType === 'pickup' ? 'Store Pickup' : 'Local Delivery'} •{' '}
+                      {order.statusLabel}
+                    </Text>
+                  </View>
+
+                  {order.fulfillmentType === 'delivery' && order.deliveryAddress?.street ? (
+                    <View style={styles.addressBox}>
+                      <MapPin size={13} color="#64748b" />
+                      <Text style={styles.addressText}>
+                        {order.deliveryAddress.street}, {order.deliveryAddress.city}
+                      </Text>
+                    </View>
+                  ) : null}
+
+                  {order.customer?.phone ? (
+                    <View style={styles.addressBox}>
+                      <Phone size={13} color="#64748b" />
+                      <Text style={styles.addressText}>{order.customer.phone}</Text>
+                    </View>
+                  ) : null}
+
+                  {order.items.map((item) => (
+                    <View key={item._id} style={styles.itemRow}>
+                      {item.image ? (
+                        <Image source={{ uri: item.image }} style={styles.itemImg} />
+                      ) : (
+                        <View style={styles.itemImgPlaceholder}>
+                          <Package size={16} color="#94a3b8" />
+                        </View>
+                      )}
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.itemName} numberOfLines={1}>
+                          {item.name}
+                        </Text>
+                        <Text style={styles.itemQty}>
+                          Qty: {item.quantity} × ${Number(item.price).toFixed(2)}
+                        </Text>
+                      </View>
+                      <Text style={styles.itemSub}>${Number(item.subtotal).toFixed(2)}</Text>
+                    </View>
+                  ))}
+
+                  {/* Seller Actions */}
+                  {activeTab === 'active' && (
+                    <View style={styles.actionsRow}>
+                      {order.status === 'placed' && (
+                        <TouchableOpacity
+                          style={styles.primaryBtn}
+                          disabled={updatingId === order._id}
+                          onPress={() => handleAdvanceStatus(order, 'processing')}
+                        >
+                          <Text style={styles.primaryBtnText}>Accept &amp; Prepare Order</Text>
+                        </TouchableOpacity>
+                      )}
+
+                      {order.status === 'processing' && order.fulfillmentType === 'pickup' && (
+                        <TouchableOpacity
+                          style={styles.primaryBtn}
+                          disabled={updatingId === order._id}
+                          onPress={() => handleAdvanceStatus(order, 'ready_for_pickup')}
+                        >
+                          <Text style={styles.primaryBtnText}>Mark Ready for Pickup</Text>
+                        </TouchableOpacity>
+                      )}
+
+                      {order.status === 'processing' && order.fulfillmentType === 'delivery' && (
+                        <TouchableOpacity
+                          style={styles.primaryBtn}
+                          disabled={updatingId === order._id}
+                          onPress={() => {
+                            setShipModalOrder(order);
+                            setTrackingNumber('');
+                          }}
+                        >
+                          <Truck size={15} color="#ffffff" />
+                          <Text style={styles.primaryBtnText}>Dispatch / Ship Order</Text>
+                        </TouchableOpacity>
+                      )}
+
+                      {(order.status === 'shipped' || order.status === 'ready_for_pickup') && (
+                        <TouchableOpacity
+                          style={[styles.primaryBtn, { backgroundColor: '#059669' }]}
+                          disabled={updatingId === order._id}
+                          onPress={() => handleAdvanceStatus(order, 'delivered')}
+                        >
+                          <CheckCircle2 size={15} color="#ffffff" />
+                          <Text style={styles.primaryBtnText}>Mark Delivered / Picked Up</Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
+                  )}
+                </View>
+              );
+            })
+          )}
+        </ScrollView>
+      )}
+
+      {/* Shipping / Tracking Modal */}
+      <Modal
+        visible={Boolean(shipModalOrder)}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShipModalOrder(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Dispatch Order {shipModalOrder?.orderNumber}</Text>
+              <TouchableOpacity onPress={() => setShipModalOrder(null)}>
+                <X size={20} color="#64748b" />
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.modalLabel}>Carrier / Courier</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={carrier}
+              onChangeText={setCarrier}
+              placeholder="e.g., Local Courier, UPS, FedEx"
+            />
+            <Text style={styles.modalLabel}>Tracking Number (Optional)</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={trackingNumber}
+              onChangeText={setTrackingNumber}
+              placeholder="Enter tracking # if available"
+            />
+            <TouchableOpacity
+              style={styles.primaryBtn}
+              disabled={!shipModalOrder || updatingId === shipModalOrder?._id}
+              onPress={() =>
+                shipModalOrder &&
+                handleAdvanceStatus(shipModalOrder, 'shipped', {
+                  trackingNumber: trackingNumber.trim(),
+                  carrier: carrier.trim(),
+                })
+              }
+            >
+              <Text style={styles.primaryBtnText}>Confirm Dispatch</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: NexoraColors.canvas },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#ffffff',
+    borderBottomWidth: 1,
+    borderBottomColor: '#e2e8f0',
+  },
+  backBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: '#f1f5f9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitle: { fontSize: 16, fontWeight: '800', color: '#0f172a' },
+  tabsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#ffffff',
+    borderBottomWidth: 1,
+    borderBottomColor: '#e2e8f0',
+  },
+  tabPill: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: '#f1f5f9',
+    alignItems: 'center',
+  },
+  tabPillActive: { backgroundColor: NexoraColors.primary },
+  tabText: { fontSize: 13, fontWeight: '700', color: '#475569' },
+  tabTextActive: { color: '#ffffff' },
+  centerBox: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  scrollContent: { padding: 16, gap: 14 },
+  emptyBox: { alignItems: 'center', paddingVertical: 60, gap: 8 },
+  emptyTitle: { fontSize: 16, fontWeight: '800', color: '#0f172a' },
+  emptySub: { fontSize: 13, color: '#64748b', textAlign: 'center', maxWidth: 280 },
+  orderCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: Radius.lg || 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    gap: 10,
+    ...(Shadows.card || {}),
+  },
+  orderTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  orderNum: { fontSize: 15, fontWeight: '800', color: '#084e8a' },
+  customerName: { fontSize: 12, color: '#64748b', marginTop: 2 },
+  payoutBadge: {
+    backgroundColor: '#ecfdf5',
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    borderRadius: 999,
+  },
+  payoutText: { fontSize: 12, fontWeight: '800', color: '#059669' },
+  metaStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#eff6ff',
+    padding: 8,
+    borderRadius: 8,
+  },
+  metaText: { fontSize: 12, fontWeight: '700', color: '#0369a1' },
+  addressBox: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  addressText: { fontSize: 12, color: '#475569', flex: 1 },
+  itemRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  itemImg: { width: 44, height: 44, borderRadius: 8, backgroundColor: '#f1f5f9' },
+  itemImgPlaceholder: {
+    width: 44,
+    height: 44,
+    borderRadius: 8,
+    backgroundColor: '#f1f5f9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  itemName: { fontSize: 13, fontWeight: '700', color: '#0f172a' },
+  itemQty: { fontSize: 11, color: '#64748b' },
+  itemSub: { fontSize: 13, fontWeight: '700', color: '#0f172a' },
+  actionsRow: { marginTop: 4 },
+  primaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: NexoraColors.primary,
+    paddingVertical: 12,
+    borderRadius: 10,
+  },
+  primaryBtnText: { color: '#ffffff', fontSize: 13, fontWeight: '700' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(4,20,39,0.55)', justifyContent: 'flex-end' },
+  modalCard: {
+    backgroundColor: '#ffffff',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 20,
+    paddingBottom: 34,
+    gap: 10,
+  },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  modalTitle: { fontSize: 16, fontWeight: '800', color: '#0f172a' },
+  modalLabel: { fontSize: 12, fontWeight: '700', color: '#334155' },
+  modalInput: {
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 10,
+    padding: 10,
+    fontSize: 13,
+    color: '#0f172a',
+  },
+});

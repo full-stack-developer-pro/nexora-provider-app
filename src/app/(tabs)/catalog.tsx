@@ -534,14 +534,24 @@ export default function CatalogScreen() {
           </View>
 
           {activeCatalogTab === 'products' ? (
-            <TouchableOpacity
-              style={styles.addBtn}
-              onPress={() => setModalVisible(true)}
-              activeOpacity={0.8}
-            >
-              <Plus size={16} color="#ffffff" strokeWidth={2.5} />
-              <Text style={styles.addBtnText}>Add SKU</Text>
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <TouchableOpacity
+                style={[styles.addBtn, { backgroundColor: 'rgba(255,255,255,0.16)' }]}
+                onPress={() => router.push('/orders' as any)}
+                activeOpacity={0.8}
+              >
+                <Package size={15} color="#38bdf8" strokeWidth={2.5} />
+                <Text style={styles.addBtnText}>Orders</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.addBtn}
+                onPress={() => setModalVisible(true)}
+                activeOpacity={0.8}
+              >
+                <Plus size={16} color="#ffffff" strokeWidth={2.5} />
+                <Text style={styles.addBtnText}>Add SKU</Text>
+              </TouchableOpacity>
+            </View>
           ) : (
             <TouchableOpacity
               style={styles.addBtn}
