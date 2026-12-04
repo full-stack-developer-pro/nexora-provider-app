@@ -24,10 +24,12 @@ import {
   CheckCircle2,
   MapPin,
   Phone,
+  MessageSquare,
   X,
   Search,
 } from 'lucide-react-native';
 import sellerOrderService, { SellerOrder, SellerOrderStatus } from '@/services/orderService';
+import { chatService } from '@/services/chatService';
 import { API_BASE_URL } from '@/services/api';
 import { JobCardSkeleton } from '@/components/common/NexoraShimmer';
 import { NexoraColors, Radius, Shadows } from '@/constants/theme';
@@ -265,6 +267,30 @@ export default function SellerOrdersScreen() {
                       <Phone size={13} color="#64748b" />
                       <Text style={styles.addressText}>{order.customer.phone}</Text>
                     </View>
+                  ) : null}
+
+                  {order.customer?._id ? (
+                    <TouchableOpacity
+                      style={[styles.addressBox, { backgroundColor: '#eef5fc', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, alignSelf: 'flex-start', marginBottom: 8 }]}
+                      onPress={async () => {
+                        try {
+                          const conv = await chatService.getOrCreateConversation(order.customer._id, {
+                            contextType: 'order',
+                            contextId: order._id,
+                            contextTitle: `Order #${order.orderNumber}`,
+                          });
+                          router.push(`/chat/${conv._id}` as any);
+                        } catch (err: any) {
+                          Alert.alert('Chat Unavailable', err?.message || 'Could not start chat.');
+                        }
+                      }}
+                      activeOpacity={0.8}
+                    >
+                      <MessageSquare size={13} color={NexoraColors.primary} />
+                      <Text style={[styles.addressText, { color: NexoraColors.primary, fontWeight: '700' }]}>
+                        Message {order.customer.name || 'Buyer'}
+                      </Text>
+                    </TouchableOpacity>
                   ) : null}
 
                   {order.items.map((item) => (

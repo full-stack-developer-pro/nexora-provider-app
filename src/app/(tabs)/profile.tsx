@@ -27,7 +27,8 @@ import {
   CreditCard,
   ExternalLink,
   AlertCircle,
-  Package
+  Package,
+  MessageSquare
 } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
 import { NexoraColors, Radius, Shadows } from '@/constants/theme';
@@ -320,6 +321,26 @@ export default function ProfileScreen() {
             </View>
           )}
         </View>
+
+        {/* Customer Messages Quick Link */}
+        <TouchableOpacity
+          style={styles.card}
+          onPress={() => router.push('/(tabs)/messages' as any)}
+          activeOpacity={0.8}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <MessageSquare size={20} color={NexoraColors.primary} />
+              <View>
+                <Text style={styles.cardTitle}>Customer Messages</Text>
+                <Text style={{ fontSize: 12, color: NexoraColors.textMuted }}>
+                  In-app chats for inquiries, bookings &amp; orders
+                </Text>
+              </View>
+            </View>
+            <ChevronRight size={18} color={NexoraColors.textMuted} />
+          </View>
+        </TouchableOpacity>
 
         {/* Storefront Orders Quick Link (For Sellers & Hybrid Partners) */}
         {provider?.partnerType !== 'service_provider' && (

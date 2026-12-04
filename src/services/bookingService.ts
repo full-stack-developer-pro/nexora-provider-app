@@ -12,6 +12,7 @@ export interface ProviderJob {
   _id: string;
   id?: string;
   bookingNumber: string;
+  customerId?: string;
   customerName: string;
   customerPhone?: string;
   customerAddress: string;
@@ -89,6 +90,7 @@ export const providerBookingService = {
           _id: b._id,
           id: b._id,
           bookingNumber: b.bookingNumber || `NX-${b._id?.slice(-5)?.toUpperCase()}`,
+          customerId: b.customer?._id ? String(b.customer._id) : undefined,
           customerName: b.customer?.name || 'Nexora Customer',
           customerPhone: b.customer?.phone || '+1 (512) 555-0100',
           customerAddress: b.serviceAddress?.street

@@ -17,6 +17,7 @@ import {
   MapPin,
   Clock,
   Phone,
+  MessageSquare,
   Check,
   X,
   Radio,
@@ -47,6 +48,7 @@ import { StatusBadge } from '@/components/common/StatusBadge';
 import { CategoryIcon } from '@/components/common/CategoryIcon';
 import { JobCardSkeleton } from '@/components/common/NexoraShimmer';
 import { providerBookingService, ProviderJob } from '@/services/bookingService';
+import { chatService } from '@/services/chatService';
 import stripeConnectService from '@/services/stripeConnectService';
 import { useSystemSettings } from '@/context/SystemSettingsContext';
 
@@ -542,6 +544,25 @@ export default function DispatchesScreen() {
                           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         >
                           <Phone size={13} color={NexoraColors.primary} />
+                        </TouchableOpacity>
+                      )}
+                      {job.customerId && (
+                        <TouchableOpacity
+                          onPress={async () => {
+                            try {
+                              const conv = await chatService.getOrCreateConversation(job.customerId!, {
+                                contextType: 'booking',
+                                contextId: job._id,
+                                contextTitle: `${job.bookingNumber} • ${job.serviceName}`,
+                              });
+                              router.push(`/chat/${conv._id}` as any);
+                            } catch (err: any) {
+                              Alert.alert('Chat Unavailable', err?.message || 'Could not open chat.');
+                            }
+                          }}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        >
+                          <MessageSquare size={13} color={NexoraColors.primary} />
                         </TouchableOpacity>
                       )}
                     </View>
