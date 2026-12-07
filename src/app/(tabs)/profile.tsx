@@ -28,7 +28,8 @@ import {
   ExternalLink,
   AlertCircle,
   Package,
-  MessageSquare
+  MessageSquare,
+  Bell
 } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
 import { NexoraColors, Radius, Shadows } from '@/constants/theme';
@@ -335,6 +336,26 @@ export default function ProfileScreen() {
                 <Text style={styles.cardTitle}>Customer Messages</Text>
                 <Text style={{ fontSize: 12, color: NexoraColors.textMuted }}>
                   In-app chats for inquiries, bookings &amp; orders
+                </Text>
+              </View>
+            </View>
+            <ChevronRight size={18} color={NexoraColors.textMuted} />
+          </View>
+        </TouchableOpacity>
+
+        {/* Partner Alerts / Notifications Quick Link */}
+        <TouchableOpacity
+          style={styles.card}
+          onPress={() => router.push('/(tabs)/notifications' as any)}
+          activeOpacity={0.8}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Bell size={20} color="#d97706" />
+              <View>
+                <Text style={styles.cardTitle}>Alerts &amp; Notifications</Text>
+                <Text style={{ fontSize: 12, color: NexoraColors.textMuted }}>
+                  New dispatches, orders, reviews &amp; chat alerts
                 </Text>
               </View>
             </View>

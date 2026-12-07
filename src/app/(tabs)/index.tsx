@@ -33,7 +33,8 @@ import {
   FileText,
   AlertCircle,
   PlusCircle,
-  Package
+  Package,
+  Bell
 } from 'lucide-react-native';
 import { Linking } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -51,6 +52,7 @@ import { providerBookingService, ProviderJob } from '@/services/bookingService';
 import { chatService } from '@/services/chatService';
 import stripeConnectService from '@/services/stripeConnectService';
 import { useSystemSettings } from '@/context/SystemSettingsContext';
+import notificationService from '@/services/notificationService';
 
 export default function DispatchesScreen() {
   const router = useRouter();
@@ -67,6 +69,7 @@ export default function DispatchesScreen() {
   const [overtimeNote, setOvertimeNote] = useState('');
   const [submittingOvertime, setSubmittingOvertime] = useState(false);
   const [jobFilter, setJobFilter] = useState<'all' | 'urgent' | 'confirmed' | 'in_progress'>('all');
+  const [unreadNotifs, setUnreadNotifs] = useState(0);
 
   const filteredJobs = React.useMemo(() => {
     if (jobFilter === 'all') return activeJobs;
@@ -99,6 +102,7 @@ export default function DispatchesScreen() {
   useFocusEffect(
     useCallback(() => {
       fetchJobs();
+      notificationService.getUnreadCount().then(setUnreadNotifs).catch(() => {});
     }, [fetchJobs])
   );
 
@@ -135,6 +139,10 @@ export default function DispatchesScreen() {
             `Customer declined the +${data?.charge?.hours} hr(s) request for ${data?.bookingNumber}.`
           );
           fetchJobs();
+        });
+
+        socket.on('notification:new', () => {
+          if (isMounted) setUnreadNotifs((c) => c + 1);
         });
       } catch {
         // Ignore socket connection errors
@@ -297,6 +305,20 @@ export default function DispatchesScreen() {
               <Text style={styles.cityText}>• {provider?.serviceArea?.city || 'Austin'}</Text>
             </View>
           </View>
+          <TouchableOpacity
+            style={styles.notifBellBtn}
+            onPress={() => router.push('/(tabs)/notifications' as any)}
+            activeOpacity={0.8}
+          >
+            <Bell size={19} color="#ffffff" />
+            {unreadNotifs > 0 && (
+              <View style={styles.notifBadge}>
+                <Text style={styles.notifBadgeText}>
+                  {unreadNotifs > 99 ? '99+' : unreadNotifs}
+                </Text>
+              </View>
+            )}
+          </TouchableOpacity>
         </View>
 
         {/* Online / Offline Availability Switch */}
@@ -875,6 +897,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     marginBottom: 16,
+  },
+  notifBellBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  notifBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#ef4444',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+    borderWidth: 1.5,
+    borderColor: '#030e1c',
+  },
+  notifBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#ffffff',
   },
   providerMeta: {
     flex: 1,
