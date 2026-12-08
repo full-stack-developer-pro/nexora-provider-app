@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   TextInput,
   RefreshControl,
-  ActivityIndicator,
   Platform,
 } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -22,6 +21,7 @@ import {
   X,
 } from 'lucide-react-native';
 import { NexoraColors } from '@/constants/theme';
+import { ListRowSkeleton } from '@/components/common/NexoraShimmer';
 import { API_BASE_URL } from '@/services/api';
 import { chatService, ChatConversation } from '@/services/chatService';
 
@@ -144,8 +144,10 @@ export default function ProviderMessagesScreen() {
       </View>
 
       {loading ? (
-        <View style={styles.centerBox}>
-          <ActivityIndicator size="large" color={NexoraColors.primary} />
+        <View style={styles.listContent}>
+          {[1, 2, 3, 4, 5].map((k) => (
+            <ListRowSkeleton key={k} />
+          ))}
         </View>
       ) : (
         <FlatList
