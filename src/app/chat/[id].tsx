@@ -11,7 +11,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { io, Socket } from 'socket.io-client';
 import { ArrowLeft, Send, CheckCheck, Check } from 'lucide-react-native';
@@ -25,6 +25,7 @@ const formatMessageTime = (iso: string) =>
 export default function ProviderChatThreadScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   const [conversation, setConversation] = useState<ChatConversation | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -152,9 +153,9 @@ export default function ProviderChatThreadScreen() {
   const displayName = other?.displayName || 'Customer';
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+    <View style={styles.container}>
       {/* Midnight Chat Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: Math.max(insets.top, 24) + 10 }]}>
         <TouchableOpacity
           style={styles.backBtn}
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/messages' as any))}
@@ -231,7 +232,7 @@ export default function ProviderChatThreadScreen() {
           />
         )}
 
-        <View style={styles.composerBar}>
+        <View style={[styles.composerBar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
           <TextInput
             style={styles.composerInput}
             placeholder="Write a reply..."
@@ -255,7 +256,7 @@ export default function ProviderChatThreadScreen() {
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 }
 
