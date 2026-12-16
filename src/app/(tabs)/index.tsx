@@ -50,6 +50,7 @@ import { CategoryIcon } from '@/components/common/CategoryIcon';
 import { JobCardSkeleton } from '@/components/common/NexoraShimmer';
 import { providerBookingService, ProviderJob } from '@/services/bookingService';
 import { chatService } from '@/services/chatService';
+import quoteService, { ProviderQuoteRequest } from '@/services/quoteService';
 import stripeConnectService from '@/services/stripeConnectService';
 import { useSystemSettings } from '@/context/SystemSettingsContext';
 import notificationService from '@/services/notificationService';
@@ -68,8 +69,14 @@ export default function DispatchesScreen() {
   const [extraHoursInput, setExtraHoursInput] = useState<number>(1);
   const [overtimeNote, setOvertimeNote] = useState('');
   const [submittingOvertime, setSubmittingOvertime] = useState(false);
-  const [jobFilter, setJobFilter] = useState<'all' | 'urgent' | 'confirmed' | 'in_progress'>('all');
+  const [jobFilter, setJobFilter] = useState<'all' | 'urgent' | 'confirmed' | 'in_progress' | 'quotes'>('all');
   const [unreadNotifs, setUnreadNotifs] = useState(0);
+  const [quotes, setQuotes] = useState<ProviderQuoteRequest[]>([]);
+  const [selectedQuote, setSelectedQuote] = useState<ProviderQuoteRequest | null>(null);
+  const [quotePriceInput, setQuotePriceInput] = useState('');
+  const [quoteDurationInput, setQuoteDurationInput] = useState('2-3 hours');
+  const [quoteNotesInput, setQuoteNotesInput] = useState('');
+  const [submittingQuote, setSubmittingQuote] = useState(false);
 
   const filteredJobs = React.useMemo(() => {
     if (jobFilter === 'all') return activeJobs;
@@ -82,9 +89,10 @@ export default function DispatchesScreen() {
 
   const fetchJobs = useCallback(async () => {
     try {
-      const [jobs, stripeStatus] = await Promise.all([
+      const [jobs, stripeStatus, quoteRes] = await Promise.all([
         providerBookingService.getProviderBookings('active').catch(() => []),
         stripeConnectService.getStatus().catch(() => null),
+        quoteService.getProviderQuotes(1, 20).catch(() => ({ quotes: [] })),
       ]);
       if (jobs && jobs.length > 0) {
         setActiveJobs(jobs);
@@ -92,6 +100,7 @@ export default function DispatchesScreen() {
       if (stripeStatus) {
         setStripeOnboarded(stripeStatus.onboarded);
       }
+      setQuotes(quoteRes.quotes || []);
     } catch (err) {
       console.warn('Failed to load dispatches:', err);
     } finally {
@@ -496,6 +505,7 @@ export default function DispatchesScreen() {
           >
             {[
               { key: 'all', label: `All (${activeJobs.length})` },
+              { key: 'quotes', label: `Quotes (${quotes.length})` },
               { key: 'urgent', label: 'Urgent' },
               { key: 'confirmed', label: 'New Requests' },
               { key: 'in_progress', label: 'In Progress' },
@@ -531,6 +541,68 @@ export default function DispatchesScreen() {
             <JobCardSkeleton />
             <JobCardSkeleton />
           </View>
+        ) : jobFilter === 'quotes' ? (
+          quotes.length === 0 ? (
+            <View style={{ backgroundColor: '#ffffff', borderRadius: 16, padding: 28, alignItems: 'center', borderWidth: 1, borderColor: '#e2e8f0' }}>
+              <Text style={{ fontSize: 16, fontWeight: '800', color: '#0f172a' }}>No Quote Requests Yet</Text>
+              <Text style={{ fontSize: 13, color: '#64748b', textAlign: 'center', marginTop: 6 }}>
+                Custom quote requests from customers will appear here.
+              </Text>
+            </View>
+          ) : (
+            quotes.map((q) => (
+              <View key={q._id} style={[styles.jobCard, { gap: 8 }]}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: NexoraColors.primary }}>{q.quoteNumber}</Text>
+                  <View style={{ backgroundColor: q.status === 'requested' ? '#fef3c7' : q.status === 'quoted' ? '#e0f2fe' : '#dcfce7', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999 }}>
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: q.status === 'requested' ? '#b45309' : q.status === 'quoted' ? '#0284c7' : '#166534' }}>
+                      {q.status.toUpperCase()}
+                    </Text>
+                  </View>
+                </View>
+                <Text style={{ fontSize: 15, fontWeight: '800', color: '#0f172a' }}>{q.service?.title || 'Custom Quote'}</Text>
+                <Text style={{ fontSize: 12.5, color: '#64748b' }}>
+                  Customer: {q.customer?.name || 'Customer'} • Preferred: {q.preferredDate}
+                </Text>
+                <Text style={{ fontSize: 13, color: '#334155', lineHeight: 18 }}>{q.description}</Text>
+                {q.quotedPrice > 0 && (
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: NexoraColors.primary }}>
+                    Your Quote: ${Number(q.quotedPrice).toFixed(2)} {q.estimatedDuration ? `(${q.estimatedDuration})` : ''}
+                  </Text>
+                )}
+                {['requested', 'quoted'].includes(q.status) && (
+                  <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
+                    <TouchableOpacity
+                      style={{ flex: 1, backgroundColor: '#f1f5f9', paddingVertical: 10, borderRadius: 10, alignItems: 'center' }}
+                      onPress={async () => {
+                        try {
+                          await quoteService.respondToQuote(q._id, { action: 'decline' });
+                          await fetchJobs();
+                        } catch (err: any) {
+                          Alert.alert('Error', err?.message || 'Could not decline quote.');
+                        }
+                      }}
+                    >
+                      <Text style={{ fontSize: 12.5, fontWeight: '700', color: '#475569' }}>Decline</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={{ flex: 2, backgroundColor: NexoraColors.primary, paddingVertical: 10, borderRadius: 10, alignItems: 'center' }}
+                      onPress={() => {
+                        setSelectedQuote(q);
+                        setQuotePriceInput(q.quotedPrice > 0 ? String(q.quotedPrice) : '');
+                        setQuoteDurationInput(q.estimatedDuration || '2-3 hours');
+                        setQuoteNotesInput(q.providerNotes || '');
+                      }}
+                    >
+                      <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#ffffff' }}>
+                        {q.status === 'quoted' ? 'Update Quote' : 'Send Custom Quote'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </View>
+            ))
+          )
         ) : filteredJobs.length === 0 ? (
           <View style={styles.emptyState}>
             <Briefcase size={36} color={NexoraColors.textMuted} />
@@ -872,6 +944,87 @@ export default function DispatchesScreen() {
                 <Text style={styles.modalSubmitBtnText}>
                   Send Approval Request to Customer
                 </Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Send Custom Quote Modal */}
+      <Modal
+        visible={Boolean(selectedQuote)}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setSelectedQuote(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Send Custom Quote</Text>
+              <TouchableOpacity onPress={() => setSelectedQuote(null)}>
+                <X size={22} color="#64748b" />
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.modalSubtitle}>{selectedQuote?.service?.title}</Text>
+
+            <Text style={styles.modalLabel}>Quoted Price ($ USD)</Text>
+            <TextInput
+              style={styles.modalInput}
+              placeholder="e.g. 250"
+              keyboardType="numeric"
+              value={quotePriceInput}
+              onChangeText={setQuotePriceInput}
+            />
+
+            <Text style={styles.modalLabel}>Estimated Duration</Text>
+            <TextInput
+              style={styles.modalInput}
+              placeholder="e.g. 2-3 hours"
+              value={quoteDurationInput}
+              onChangeText={setQuoteDurationInput}
+            />
+
+            <Text style={styles.modalLabel}>Scope / Notes for Customer</Text>
+            <TextInput
+              style={[styles.modalInput, { minHeight: 70, textAlignVertical: 'top' }]}
+              placeholder="Materials included, arrival notes..."
+              multiline
+              value={quoteNotesInput}
+              onChangeText={setQuoteNotesInput}
+            />
+
+            <TouchableOpacity
+              style={styles.modalSubmitBtn}
+              disabled={submittingQuote}
+              onPress={async () => {
+                if (!selectedQuote) return;
+                const price = Number(quotePriceInput);
+                if (!Number.isFinite(price) || price <= 0) {
+                  Alert.alert('Invalid Price', 'Please enter a valid price greater than $0.');
+                  return;
+                }
+                setSubmittingQuote(true);
+                try {
+                  await quoteService.respondToQuote(selectedQuote._id, {
+                    action: 'quote',
+                    quotedPrice: price,
+                    estimatedDuration: quoteDurationInput.trim(),
+                    providerNotes: quoteNotesInput.trim(),
+                  });
+                  setSelectedQuote(null);
+                  await fetchJobs();
+                  Alert.alert('Quote Sent!', 'The customer has been notified and can now accept & pay.');
+                } catch (err: any) {
+                  Alert.alert('Error', err?.message || 'Could not send quote.');
+                } finally {
+                  setSubmittingQuote(false);
+                }
+              }}
+            >
+              {submittingQuote ? (
+                <ActivityIndicator color="#ffffff" size="small" />
+              ) : (
+                <Text style={styles.modalSubmitBtnText}>Send Quote to Customer</Text>
               )}
             </TouchableOpacity>
           </View>
