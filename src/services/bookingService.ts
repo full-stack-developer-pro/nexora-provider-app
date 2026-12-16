@@ -111,10 +111,10 @@ export const providerBookingService = {
           extraCharges: b.pricing?.extraCharges || [],
         }));
       }
-      return FALLBACK_JOBS;
+      return [];
     } catch (err: any) {
-      console.warn('Failed to fetch provider jobs from server, using fallback:', err?.message || err);
-      return FALLBACK_JOBS;
+      console.warn('Failed to fetch provider jobs from server:', err?.message || err);
+      return [];
     }
   },
 
