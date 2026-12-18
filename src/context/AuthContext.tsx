@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import providerAuthService, { ProviderProfile, UpdateProfileInput } from '../services/providerAuthService';
+import notificationService from '../services/notificationService';
 
 interface AuthContextType {
   provider: ProviderProfile | null;
@@ -80,6 +81,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const res = await providerAuthService.login(email, password);
       setProvider(res.provider);
+      void notificationService.registerDeviceForPushNotifications().catch(() => {});
       return res.provider;
     } finally {
       setIsLoading(false);
@@ -96,6 +98,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const res = await providerAuthService.loginWithGoogle(idToken, role, partnerType, businessName);
       setProvider(res.provider);
+      void notificationService.registerDeviceForPushNotifications().catch(() => {});
       return res.provider;
     } finally {
       setIsLoading(false);
@@ -107,6 +110,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const newProv = await providerAuthService.register(payload);
       setProvider(newProv);
+      void notificationService.registerDeviceForPushNotifications().catch(() => {});
       return newProv;
     } finally {
       setIsLoading(false);
