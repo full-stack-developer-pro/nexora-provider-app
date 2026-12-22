@@ -27,6 +27,7 @@ import {
   CreditCard,
   ExternalLink,
   AlertCircle,
+  AlertTriangle,
   Package,
   MessageSquare,
   Bell
@@ -356,6 +357,26 @@ export default function ProfileScreen() {
                 <Text style={styles.cardTitle}>Alerts &amp; Notifications</Text>
                 <Text style={{ fontSize: 12, color: NexoraColors.textMuted }}>
                   New dispatches, orders, reviews &amp; chat alerts
+                </Text>
+              </View>
+            </View>
+            <ChevronRight size={18} color={NexoraColors.textMuted} />
+          </View>
+        </TouchableOpacity>
+
+        {/* Disputes & Refunds Quick Link */}
+        <TouchableOpacity
+          style={styles.card}
+          onPress={() => router.push('/(tabs)/disputes' as any)}
+          activeOpacity={0.8}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <AlertTriangle size={20} color="#dc2626" />
+              <View>
+                <Text style={styles.cardTitle}>Disputes &amp; Refunds</Text>
+                <Text style={{ fontSize: 12, color: NexoraColors.textMuted }}>
+                  Review customer claims &amp; submit responses
                 </Text>
               </View>
             </View>
