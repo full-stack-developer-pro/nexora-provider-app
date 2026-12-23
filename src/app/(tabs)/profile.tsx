@@ -335,7 +335,7 @@ export default function ProfileScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <MessageSquare size={20} color={NexoraColors.primary} />
               <View>
-                <Text style={styles.cardTitle}>Customer Messages</Text>
+                <Text style={styles.quickLinkTitle}>Customer Messages</Text>
                 <Text style={{ fontSize: 12, color: NexoraColors.textMuted }}>
                   In-app chats for inquiries, bookings &amp; orders
                 </Text>
@@ -355,7 +355,7 @@ export default function ProfileScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <Bell size={20} color="#d97706" />
               <View>
-                <Text style={styles.cardTitle}>Alerts &amp; Notifications</Text>
+                <Text style={styles.quickLinkTitle}>Alerts &amp; Notifications</Text>
                 <Text style={{ fontSize: 12, color: NexoraColors.textMuted }}>
                   New dispatches, orders, reviews &amp; chat alerts
                 </Text>
@@ -375,7 +375,7 @@ export default function ProfileScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <AlertTriangle size={20} color="#dc2626" />
               <View>
-                <Text style={styles.cardTitle}>Disputes &amp; Refunds</Text>
+                <Text style={styles.quickLinkTitle}>Disputes &amp; Refunds</Text>
                 <Text style={{ fontSize: 12, color: NexoraColors.textMuted }}>
                   Review customer claims &amp; submit responses
                 </Text>
@@ -396,7 +396,7 @@ export default function ProfileScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Clock size={20} color={NexoraColors.primary} />
                 <View>
-                  <Text style={styles.cardTitle}>Working Hours &amp; Availability</Text>
+                  <Text style={styles.quickLinkTitle}>Working Hours &amp; Availability</Text>
                   <Text style={{ fontSize: 12, color: NexoraColors.textMuted }}>
                     Set weekly schedule &amp; blocked dates
                   </Text>
@@ -418,7 +418,7 @@ export default function ProfileScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Package size={20} color={NexoraColors.primary} />
                 <View>
-                  <Text style={styles.cardTitle}>Product Orders &amp; Fulfillment</Text>
+                  <Text style={styles.quickLinkTitle}>Product Orders &amp; Fulfillment</Text>
                   <Text style={{ fontSize: 12, color: NexoraColors.textMuted }}>
                     Manage storefront purchases, shipping &amp; pickups
                   </Text>
@@ -667,6 +667,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: NexoraColors.textPrimary,
     marginBottom: 12,
+  },
+  quickLinkTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: NexoraColors.textPrimary,
+    marginBottom: 2,
   },
   cardTitleRow: {
     flexDirection: 'row',
