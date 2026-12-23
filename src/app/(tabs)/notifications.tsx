@@ -158,6 +158,8 @@ export default function ProviderNotificationsScreen() {
       router.push('/(tabs)/orders' as any);
     } else if (screen === 'dispatches' || screen === 'bookings') {
       router.push('/(tabs)' as any);
+    } else if (screen === 'disputes') {
+      router.push('/(tabs)/disputes' as any);
     }
   };
 
