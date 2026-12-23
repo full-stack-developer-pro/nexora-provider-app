@@ -292,7 +292,10 @@ export default function ProviderChatThreadScreen() {
             contentContainerStyle={styles.messagesList}
             onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: false })}
             renderItem={({ item, index }) => {
-              const isMine = String(item.sender) === currentUserId;
+              const otherId = String(other?._id || '');
+              const isMine = otherId
+                ? String(item.sender) !== otherId
+                : String(item.sender) === currentUserId;
               const isReadByOther = Boolean(
                 other?._id && item.readBy?.some((r) => String(r) === String(other._id))
               );
