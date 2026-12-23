@@ -1,8 +1,9 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// Live Render production backend or local network fallback
-export const API_BASE_URL = 'https://nexora-backend-16q8.onrender.com/api';
+// Live Render production backend or local network override via EXPO_PUBLIC_API_URL
+export const API_BASE_URL =
+  process.env.EXPO_PUBLIC_API_URL || 'https://nexora-backend-16q8.onrender.com/api';
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
