@@ -28,6 +28,7 @@ import {
   ExternalLink,
   AlertCircle,
   AlertTriangle,
+  Clock,
   Package,
   MessageSquare,
   Bell
@@ -383,6 +384,28 @@ export default function ProfileScreen() {
             <ChevronRight size={18} color={NexoraColors.textMuted} />
           </View>
         </TouchableOpacity>
+
+        {/* Working Hours & Availability (Service Providers & Hybrid) */}
+        {provider?.partnerType !== 'product_seller' && (
+          <TouchableOpacity
+            style={styles.card}
+            onPress={() => router.push('/(tabs)/availability' as any)}
+            activeOpacity={0.8}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Clock size={20} color={NexoraColors.primary} />
+                <View>
+                  <Text style={styles.cardTitle}>Working Hours &amp; Availability</Text>
+                  <Text style={{ fontSize: 12, color: NexoraColors.textMuted }}>
+                    Set weekly schedule &amp; blocked dates
+                  </Text>
+                </View>
+              </View>
+              <ChevronRight size={18} color={NexoraColors.textMuted} />
+            </View>
+          </TouchableOpacity>
+        )}
 
         {/* Storefront Orders Quick Link (For Sellers & Hybrid Partners) */}
         {provider?.partnerType !== 'service_provider' && (

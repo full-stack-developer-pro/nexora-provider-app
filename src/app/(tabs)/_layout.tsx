@@ -58,6 +58,12 @@ export default function TabsLayout() {
           title: 'Disputes',
         }}
       />
+      <Tabs.Screen
+        name="availability"
+        options={{
+          title: 'Availability',
+        }}
+      />
     </Tabs>
   );
 }
