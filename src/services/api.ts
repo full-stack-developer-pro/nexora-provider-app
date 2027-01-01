@@ -36,13 +36,16 @@ apiClient.interceptors.response.use(
   async (error) => {
     if (error.response?.status === 401) {
       await AsyncStorage.removeItem('nexora_provider_token');
-      await AsyncStorage.removeItem('nexora_provider_user');
+      await AsyncStorage.removeItem('nexora_provider_profile');
     }
     const message =
       error.response?.data?.message ||
       error.message ||
       'An unexpected network error occurred';
-    return Promise.reject(new Error(message));
+    const err = new Error(message) as Error & { status?: number; data?: any };
+    err.status = error.response?.status;
+    err.data = error.response?.data;
+    return Promise.reject(err);
   }
 );
 

@@ -217,6 +217,11 @@ export default function KYCOnboardingScreen() {
   };
 
   const handleSubmit = async () => {
+    if (!params.email || !params.name || !params.password) {
+      setError('Registration session expired. Please complete Step 1 again.');
+      return;
+    }
+
     // Validate required documents
     const missing = docSlots.filter((d) => d.required && !d.fileUri);
     if (missing.length > 0) {
@@ -229,22 +234,22 @@ export default function KYCOnboardingScreen() {
       try {
         parsedSpecialties = params.specialties ? JSON.parse(params.specialties as string) : [];
       } catch {
-        parsedSpecialties = ['General Service'];
+        parsedSpecialties = [];
       }
 
       // 1. Register Provider Profile
-      const provider = await register({
+      const created = await register({
         partnerType: (params.partnerType as any) || 'service_provider',
-        name: (params.name as string) || 'Partner Applicant',
-        businessName: (params.businessName as string) || 'Registered Services LLC',
-        email: (params.email as string) || 'partner@example.com',
-        phone: (params.phone as string) || '+1 (555) 000-0000',
-        password: (params.password as string) || undefined,
-        city: (params.city as string) || 'Austin',
-        primaryCategory: (params.primaryCategory as string) || 'Plumbing & Water Systems',
+        name: params.name as string,
+        businessName: (params.businessName as string) || (params.name as string),
+        email: params.email as string,
+        phone: (params.phone as string) || '',
+        password: params.password as string,
+        city: (params.city as string) || '',
+        primaryCategory: (params.primaryCategory as string) || '',
         primaryCategoryId: (params.primaryCategoryId as string) || undefined,
         specialties: parsedSpecialties,
-        experienceYears: Number(params.experienceYears) || 3,
+        experienceYears: Number(params.experienceYears) || 0,
         licenseNumber: licenseNumber.trim(),
         insurancePolicyNumber: insurancePolicyNumber.trim(),
       });
@@ -259,7 +264,7 @@ export default function KYCOnboardingScreen() {
         }));
 
       if (docsToUpload.length > 0) {
-        await uploadKYC(docsToUpload);
+        await uploadKYC(docsToUpload, created._id);
       }
 
       // 3. Move to Pending Review Console

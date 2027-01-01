@@ -223,9 +223,11 @@ export default function SellerOrdersScreen() {
             </View>
           ) : (
             filteredOrders.map((order) => {
-              const netPayout = Number(
-                (order.pricing.itemsSubtotal + (order.pricing.deliveryFee || 0)).toFixed(2)
+              const grossTotal = Number(
+                order.pricing.total ?? (order.pricing.itemsSubtotal + (order.pricing.deliveryFee || 0))
               );
+              const platformFee = Number(order.pricing.platformFee || 0);
+              const netPayout = Math.max(0, Number((grossTotal - platformFee).toFixed(2)));
 
               return (
                 <View key={order._id} style={styles.orderCard}>
@@ -348,6 +350,30 @@ export default function SellerOrdersScreen() {
                         >
                           <Truck size={15} color="#ffffff" />
                           <Text style={styles.primaryBtnText}>Dispatch / Ship Order</Text>
+                        </TouchableOpacity>
+                      )}
+
+                      {(order.status === 'placed' || order.status === 'processing') && (
+                        <TouchableOpacity
+                          style={[styles.primaryBtn, { backgroundColor: '#fef2f2', borderWidth: 1, borderColor: '#fecaca' }]}
+                          disabled={updatingId === order._id}
+                          onPress={() =>
+                            Alert.alert(
+                              'Cancel Order',
+                              `Cancel order ${order.orderNumber} and notify the buyer?`,
+                              [
+                                { text: 'Keep Order', style: 'cancel' },
+                                {
+                                  text: 'Cancel Order',
+                                  style: 'destructive',
+                                  onPress: () => handleAdvanceStatus(order, 'cancelled'),
+                                },
+                              ]
+                            )
+                          }
+                        >
+                          <X size={15} color="#dc2626" />
+                          <Text style={[styles.primaryBtnText, { color: '#dc2626' }]}>Cancel</Text>
                         </TouchableOpacity>
                       )}
 

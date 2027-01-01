@@ -47,7 +47,7 @@ import { Percent } from 'lucide-react-native';
 export default function ProfileScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { provider, logout } = useAuth();
+  const { provider, logout, refreshStatus } = useAuth();
   const { settings } = useSystemSettings();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -72,7 +72,8 @@ export default function ProfileScreen() {
   useFocusEffect(
     useCallback(() => {
       fetchStripeStatus();
-    }, [fetchStripeStatus])
+      refreshStatus().catch(() => {});
+    }, [fetchStripeStatus, refreshStatus])
   );
 
   React.useEffect(() => {
@@ -85,12 +86,12 @@ export default function ProfileScreen() {
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
-    fetchStripeStatus().finally(() => {
+    Promise.all([fetchStripeStatus(), refreshStatus().catch(() => {})]).finally(() => {
       setTimeout(() => {
         setRefreshing(false);
       }, 700);
     });
-  }, [fetchStripeStatus]);
+  }, [fetchStripeStatus, refreshStatus]);
 
   const handleStartStripeOnboarding = async () => {
     setStripeConnecting(true);
@@ -436,31 +437,64 @@ export default function ProfileScreen() {
             <Text style={styles.cardTitle}>KYC & License Vetting</Text>
           </View>
 
-          <View style={styles.credentialItem}>
-            <View style={styles.credLeft}>
-              <FileText size={16} color={NexoraColors.primary} />
-              <View>
-                <Text style={styles.credName}>State Contractor License</Text>
-                <Text style={styles.credMeta}>
-                  {provider?.licenseNumber ? `ID: ${provider.licenseNumber}` : 'TX-MP-84920'} • Verified by Admin
-                </Text>
+          {provider?.licenseNumber ? (
+            <View style={styles.credentialItem}>
+              <View style={styles.credLeft}>
+                <FileText size={16} color={NexoraColors.primary} />
+                <View>
+                  <Text style={styles.credName}>License #: {provider.licenseNumber}</Text>
+                </View>
               </View>
             </View>
-            <CheckCircle2 size={16} color={NexoraColors.statusApproved} />
-          </View>
+          ) : null}
 
-          <View style={styles.credentialItem}>
-            <View style={styles.credLeft}>
-              <FileText size={16} color={NexoraColors.primary} />
-              <View>
-                <Text style={styles.credName}>General Liability Insurance</Text>
-                <Text style={styles.credMeta}>
-                  {provider?.insurancePolicyNumber ? `Policy: ${provider.insurancePolicyNumber}` : 'POL-LIB-99120 ($1M)'}
-                </Text>
+          {provider?.insurancePolicyNumber ? (
+            <View style={styles.credentialItem}>
+              <View style={styles.credLeft}>
+                <FileText size={16} color={NexoraColors.primary} />
+                <View>
+                  <Text style={styles.credName}>Insurance Policy #: {provider.insurancePolicyNumber}</Text>
+                </View>
               </View>
             </View>
-            <CheckCircle2 size={16} color={NexoraColors.statusApproved} />
-          </View>
+          ) : null}
+
+          {(provider?.documents || []).length === 0 ? (
+            <Text style={{ fontSize: 13, color: NexoraColors.textMuted }}>
+              No KYC documents uploaded yet.
+            </Text>
+          ) : (
+            (provider?.documents || []).map((doc: any, idx: number) => {
+              const isVerified = doc.status === 'verified';
+              const isRejected = doc.status === 'rejected';
+              return (
+                <View key={doc._id || idx} style={styles.credentialItem}>
+                  <View style={styles.credLeft}>
+                    <FileText size={16} color={NexoraColors.primary} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.credName}>{doc.type}</Text>
+                      <Text style={styles.credMeta}>
+                        {doc.fileName || 'Document'} •{' '}
+                        {isVerified ? 'Verified' : isRejected ? 'Rejected' : 'Pending Review'}
+                      </Text>
+                      {isRejected && doc.rejectionReason ? (
+                        <Text style={{ fontSize: 11, color: NexoraColors.statusRejected, marginTop: 2 }}>
+                          Reason: {doc.rejectionReason}
+                        </Text>
+                      ) : null}
+                    </View>
+                  </View>
+                  {isVerified ? (
+                    <CheckCircle2 size={16} color={NexoraColors.statusApproved} />
+                  ) : isRejected ? (
+                    <AlertTriangle size={16} color={NexoraColors.statusRejected} />
+                  ) : (
+                    <Clock size={16} color={NexoraColors.statusPending} />
+                  )}
+                </View>
+              );
+            })
+          )}
         </View>
 
         {/* Service Area */}

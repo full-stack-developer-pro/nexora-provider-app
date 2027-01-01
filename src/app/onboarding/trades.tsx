@@ -27,32 +27,46 @@ export default function TradeSelectionScreen() {
   const isBoth = partnerType === 'both';
 
   const [activeTab, setActiveTab] = useState<'service' | 'product'>(isSeller ? 'product' : 'service');
-  const [categories, setCategories] = useState<any[]>([]);
+  const [categoriesByTab, setCategoriesByTab] = useState<{ service: any[] | null; product: any[] | null }>({
+    service: null,
+    product: null,
+  });
+  const [selectionsByTab, setSelectionsByTab] = useState<{
+    service: { cat: any | null; subcats: string[] };
+    product: { cat: any | null; subcats: string[] };
+  }>({
+    service: { cat: null, subcats: [] },
+    product: { cat: null, subcats: [] },
+  });
   const [loading, setLoading] = useState(true);
-  const [selectedCat, setSelectedCat] = useState<any | null>(null);
-  const [selectedSubcats, setSelectedSubcats] = useState<string[]>([]);
   const [error, setError] = useState('');
 
+  const categories = categoriesByTab[activeTab] || [];
+  const selectedCat = selectionsByTab[activeTab]?.cat || null;
+  const selectedSubcats = selectionsByTab[activeTab]?.subcats || [];
+
   const loadCategoriesForTab = async (tab: 'service' | 'product') => {
+    if (categoriesByTab[tab] !== null) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
+    setError('');
     try {
-      let list: any[] = [];
-      if (tab === 'product') {
-        list = await categoryService.getProductCategories();
-      } else {
-        list = await categoryService.getServiceCategories();
-      }
-      setCategories(list);
-      if (list.length > 0) {
-        setSelectedCat(list[0]);
-        const initialSubs = (list[0].subcategories || []).slice(0, 2).map((s: any) => s.name);
-        setSelectedSubcats(initialSubs);
-      } else {
-        setSelectedCat(null);
-        setSelectedSubcats([]);
-      }
-    } catch (err) {
-      console.warn('Failed to load categories:', err);
+      const list =
+        tab === 'product'
+          ? await categoryService.getProductCategories()
+          : await categoryService.getServiceCategories();
+      const arr = Array.isArray(list) ? list : [];
+      setCategoriesByTab((prev) => ({ ...prev, [tab]: arr }));
+      setSelectionsByTab((prev) => {
+        if (prev[tab]?.cat) return prev;
+        if (arr.length === 0) return { ...prev, [tab]: { cat: null, subcats: [] } };
+        const initialSubs = (arr[0].subcategories || []).slice(0, 2).map((s: any) => s.name);
+        return { ...prev, [tab]: { cat: arr[0], subcats: initialSubs } };
+      });
+    } catch (err: any) {
+      setError(err?.message || 'Could not load categories. Please retry.');
     } finally {
       setLoading(false);
     }
@@ -60,12 +74,15 @@ export default function TradeSelectionScreen() {
 
   useEffect(() => {
     loadCategoriesForTab(activeTab);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab]);
 
   const handleSelectCategory = (cat: any) => {
-    setSelectedCat(cat);
     const defaultSubs = (cat.subcategories || []).slice(0, 2).map((s: any) => s.name);
-    setSelectedSubcats(defaultSubs);
+    setSelectionsByTab((prev) => ({
+      ...prev,
+      [activeTab]: { cat, subcats: defaultSubs },
+    }));
     setError('');
   };
 
@@ -75,9 +92,21 @@ export default function TradeSelectionScreen() {
         setError('Please select at least 1 specialty item.');
         return;
       }
-      setSelectedSubcats((prev) => prev.filter((s) => s !== subName));
+      setSelectionsByTab((prev) => ({
+        ...prev,
+        [activeTab]: {
+          ...prev[activeTab],
+          subcats: prev[activeTab].subcats.filter((s) => s !== subName),
+        },
+      }));
     } else {
-      setSelectedSubcats((prev) => [...prev, subName]);
+      setSelectionsByTab((prev) => ({
+        ...prev,
+        [activeTab]: {
+          ...prev[activeTab],
+          subcats: [...prev[activeTab].subcats, subName],
+        },
+      }));
       setError('');
     }
   };
@@ -91,7 +120,7 @@ export default function TradeSelectionScreen() {
       );
       return;
     }
-    if (selectedSubcats.length === 0) {
+    if ((selectedCat.subcategories || []).length > 0 && selectedSubcats.length === 0) {
       setError('Please select at least one specialty under this classification.');
       return;
     }

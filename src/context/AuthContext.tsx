@@ -17,7 +17,7 @@ interface AuthContextType {
     businessName?: string
   ) => Promise<ProviderProfile>;
   register: (payload: any) => Promise<ProviderProfile>;
-  uploadKYC: (docs: Array<{ type: string; fileName: string; fileUri: string }>) => Promise<void>;
+  uploadKYC: (docs: Array<{ type: string; fileName: string; fileUri: string }>, providerIdOverride?: string) => Promise<void>;
   updateProfile: (payload: UpdateProfileInput) => Promise<ProviderProfile>;
   refreshStatus: () => Promise<ProviderProfile | null>;
   toggleOnlineStatus: () => Promise<boolean>;
@@ -117,11 +117,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const uploadKYC = async (docs: Array<{ type: string; fileName: string; fileUri: string }>) => {
-    if (!provider?._id) return;
+  const uploadKYC = async (
+    docs: Array<{ type: string; fileName: string; fileUri: string }>,
+    providerIdOverride?: string
+  ) => {
+    const targetId = providerIdOverride || provider?._id;
+    if (!targetId) return;
     setIsLoading(true);
     try {
-      const updated = await providerAuthService.uploadKYCDocuments(provider._id, docs);
+      const updated = await providerAuthService.uploadKYCDocuments(targetId, docs);
       setProvider(updated);
     } finally {
       setIsLoading(false);

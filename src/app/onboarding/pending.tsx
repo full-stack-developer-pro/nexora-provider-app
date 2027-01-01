@@ -50,8 +50,15 @@ export default function PendingVerificationScreen() {
             : 'Your application is still under review by the Nexora Compliance team.'
         );
       }
-    } catch {
-      setFeedback('Unable to reach verification servers. Please retry.');
+    } catch (err: any) {
+      const msg = err?.data?.message || err?.message || '';
+      if (err?.status === 403 && msg.toLowerCase().includes('pending')) {
+        setFeedback('Your application is still under review by the Nexora Compliance team.');
+      } else if (err?.status === 403 && msg) {
+        setFeedback(msg);
+      } else {
+        setFeedback('Unable to reach verification servers. Please retry.');
+      }
     } finally {
       setChecking(false);
     }
@@ -63,6 +70,7 @@ export default function PendingVerificationScreen() {
   };
 
   const docCount = provider?.documents?.length || 0;
+  const hasCategory = Boolean(provider?.primaryCategory);
 
   return (
     <ScrollView
@@ -129,13 +137,13 @@ export default function PendingVerificationScreen() {
           <View style={styles.timelineLine} />
 
           <View style={styles.timelineItem}>
-            <View style={[styles.timelineDot, styles.timelineDotDone]}>
+            <View style={[styles.timelineDot, hasCategory ? styles.timelineDotDone : styles.timelineDotActive]}>
               <CheckCircle2 size={16} color="#ffffff" />
             </View>
             <View style={styles.timelineBody}>
               <Text style={styles.timelineTitle}>Trade & Specialties Assigned</Text>
               <Text style={styles.timelineDesc}>
-                {provider?.primaryCategory || 'Plumbing & Water Systems'}
+                {provider?.primaryCategory || 'Not selected yet'}
               </Text>
             </View>
           </View>
@@ -143,7 +151,7 @@ export default function PendingVerificationScreen() {
           <View style={styles.timelineLine} />
 
           <View style={styles.timelineItem}>
-            <View style={[styles.timelineDot, styles.timelineDotDone]}>
+            <View style={[styles.timelineDot, docCount > 0 ? styles.timelineDotDone : styles.timelineDotActive]}>
               <FileText size={16} color="#ffffff" />
             </View>
             <View style={styles.timelineBody}>
@@ -157,15 +165,42 @@ export default function PendingVerificationScreen() {
           <View style={styles.timelineLine} />
 
           <View style={styles.timelineItem}>
-            <View style={[styles.timelineDot, styles.timelineDotActive]}>
-              <ActivityIndicator size="small" color="#ffffff" />
+            <View
+              style={[
+                styles.timelineDot,
+                currentStatus === 'rejected'
+                  ? { backgroundColor: NexoraColors.statusRejected }
+                  : styles.timelineDotActive,
+              ]}
+            >
+              {currentStatus === 'pending_approval' ? (
+                <ActivityIndicator size="small" color="#ffffff" />
+              ) : (
+                <Clock size={16} color="#ffffff" />
+              )}
             </View>
             <View style={styles.timelineBody}>
-              <Text style={[styles.timelineTitle, { color: NexoraColors.statusPending }]}>
-                Compliance Audit by Nexora Admin
+              <Text
+                style={[
+                  styles.timelineTitle,
+                  {
+                    color:
+                      currentStatus === 'rejected'
+                        ? NexoraColors.statusRejected
+                        : NexoraColors.statusPending,
+                  },
+                ]}
+              >
+                {currentStatus === 'rejected'
+                  ? 'Rejected by Compliance'
+                  : currentStatus === 'suspended'
+                  ? 'Account Suspended'
+                  : 'Compliance Audit by Nexora Admin'}
               </Text>
               <Text style={styles.timelineDesc}>
-                Verification in progress (Est. 2-4 hours)
+                {currentStatus === 'rejected' || currentStatus === 'suspended'
+                  ? 'Please contact Nexora support for details.'
+                  : 'Verification in progress (Est. 2-4 hours)'}
               </Text>
             </View>
           </View>

@@ -85,11 +85,11 @@ export default function LoginScreen() {
 
     try {
       const prov = await login(email.trim(), password);
-      // Only approved accounts enter the app tabs
       if (prov?.status === 'approved') {
         router.replace('/(tabs)');
+      } else if (!prov?.primaryCategory) {
+        router.replace({ pathname: '/onboarding/trades', params: { partnerType: prov?.partnerType || 'service_provider' } });
       } else {
-        // Pending, suspended or rejected accounts are sent to the status review screen
         router.replace('/onboarding/pending');
       }
     } catch (err: any) {
@@ -100,20 +100,26 @@ export default function LoginScreen() {
   const handleGoogleLogin = async () => {
     setErrorMessage('');
     const res = await promptGoogleAuth();
-    if (res.success && res.idToken) {
-      setGoogleLoading(true);
-      try {
-        const prov = await loginWithGoogle(res.idToken, 'service_provider');
-        if (prov?.status === 'approved') {
-          router.replace('/(tabs)');
-        } else {
-          router.replace('/onboarding/pending');
-        }
-      } catch (err: any) {
-        setErrorMessage(err.message || 'Google sign-in failed. Please try again.');
-      } finally {
-        setGoogleLoading(false);
+    if (!res.success || !res.idToken) {
+      if (res.error && res.error !== 'cancelled') {
+        setErrorMessage(res.error);
       }
+      return;
+    }
+    setGoogleLoading(true);
+    try {
+      const prov = await loginWithGoogle(res.idToken, 'service_provider');
+      if (prov?.status === 'approved') {
+        router.replace('/(tabs)');
+      } else if (!prov?.primaryCategory) {
+        router.replace({ pathname: '/onboarding/trades', params: { partnerType: prov?.partnerType || 'service_provider' } });
+      } else {
+        router.replace('/onboarding/pending');
+      }
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Google sign-in failed. Please try again.');
+    } finally {
+      setGoogleLoading(false);
     }
   };
 

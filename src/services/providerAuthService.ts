@@ -259,42 +259,17 @@ export const providerAuthService = {
       });
 
       const created = res?.data || res;
-      if (created?._id) {
-        await AsyncStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(created));
-        await AsyncStorage.setItem(STORAGE_KEYS.TOKEN, 'token_' + created._id);
-        return created;
+      if (!created?._id) {
+        throw new Error(res?.message || 'Registration failed. Please try again.');
       }
-    } catch {
-      // Fallback local registration
+      await AsyncStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(created));
+      if (res?.token) {
+        await AsyncStorage.setItem(STORAGE_KEYS.TOKEN, res.token);
+      }
+      return created;
+    } catch (err: any) {
+      throw new Error(err?.message || 'Registration failed. Please check your details and try again.');
     }
-
-    const newProvider: ProviderProfile = {
-      _id: 'prov_' + Date.now().toString(36),
-      name: payload.name.trim(),
-      businessName: payload.businessName.trim(),
-      partnerType: payload.partnerType || 'service_provider',
-      email: payload.email.trim().toLowerCase(),
-      phone: payload.phone.trim(),
-      primaryCategory: payload.primaryCategory,
-      primaryCategoryId: payload.primaryCategoryId,
-      specialties: payload.specialties,
-      serviceArea: {
-        city: payload.city.trim(),
-        radiusMiles: 25,
-      },
-      experienceYears: payload.experienceYears,
-      licenseNumber: payload.licenseNumber || '',
-      insurancePolicyNumber: payload.insurancePolicyNumber || '',
-      documents: [],
-      status: 'pending_approval',
-      rating: 5.0,
-      completedJobs: 0,
-      appliedAt: new Date().toISOString(),
-    };
-
-    await AsyncStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(newProvider));
-    await AsyncStorage.setItem(STORAGE_KEYS.TOKEN, 'token_' + newProvider._id);
-    return newProvider;
   },
 
   /**

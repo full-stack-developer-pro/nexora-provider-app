@@ -232,8 +232,10 @@ export const PostServiceModal: React.FC<PostServiceModalProps> = ({
       newErrors.category = 'Please select a trade category';
     }
 
-    if (!price || isNaN(Number(price)) || Number(price) <= 0) {
+    if (pricingType !== 'custom_quote' && (!price || isNaN(Number(price)) || Number(price) <= 0)) {
       newErrors.price = 'Please enter a valid rate greater than $0';
+    } else if (pricingType === 'custom_quote' && price && (isNaN(Number(price)) || Number(price) < 0)) {
+      newErrors.price = 'Base estimate must be $0 or greater';
     }
 
     if (duration && (isNaN(Number(duration)) || Number(duration) <= 0)) {

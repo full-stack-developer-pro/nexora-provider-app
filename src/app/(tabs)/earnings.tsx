@@ -25,12 +25,16 @@ import {
   RefreshControl,
   TouchableOpacity,
   Modal,
-  TouchableWithoutFeedback
+  TouchableWithoutFeedback,
+  Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EarningsSkeleton } from '@/components/common/NexoraShimmer';
 import { useSystemSettings } from '@/context/SystemSettingsContext';
 import { useAuth } from '@/context/AuthContext';
+import bookingService from '@/services/bookingService';
+import orderService from '@/services/orderService';
+import stripeConnectService, { StripeOnboardingStatus } from '@/services/stripeConnectService';
 
 export interface SettlementTx {
   id: string;
@@ -52,68 +56,120 @@ export default function EarningsScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedTx, setSelectedTx] = useState<SettlementTx | null>(null);
+  const [bookings, setBookings] = useState<any[]>([]);
+  const [orders, setOrders] = useState<any[]>([]);
+  const [stripeStatus, setStripeStatus] = useState<StripeOnboardingStatus | null>(null);
+  const [stripeConnecting, setStripeConnecting] = useState(false);
 
   const partnerType = provider?.partnerType || 'service_provider';
   const isServiceProvider = partnerType === 'service_provider';
   const isProductSeller = partnerType === 'product_seller';
   const isHybrid = partnerType === 'both' || (!isServiceProvider && !isProductSeller);
 
-  const serviceCommission = settings.serviceCommissionRate || 10;
-  const productCommission = settings.productCommissionRate || 8;
-  const holdDays = settings.escrowHoldDays || 3;
+  const serviceCommission = settings.serviceCommissionRate ?? 10;
+  const productCommission = settings.productCommissionRate ?? 8;
+  const holdDays = settings.escrowHoldDays ?? 3;
+
+  const loadEarnings = useCallback(async () => {
+    try {
+      const [completedBookings, completedOrders, st] = await Promise.all([
+        !isProductSeller
+          ? bookingService.getProviderBookings('completed').catch(() => [])
+          : Promise.resolve([]),
+        !isServiceProvider
+          ? orderService.getSellerOrders('completed').catch(() => [])
+          : Promise.resolve([]),
+        stripeConnectService.getStatus().catch(() => null),
+      ]);
+      setBookings(Array.isArray(completedBookings) ? completedBookings : []);
+      setOrders(Array.isArray(completedOrders) ? completedOrders : []);
+      if (st) setStripeStatus(st);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [isProductSeller, isServiceProvider]);
 
   React.useEffect(() => {
-    const timer = setTimeout(() => {
-      setLoading(false);
-    }, 450);
-    return () => clearTimeout(timer);
-  }, []);
+    loadEarnings();
+  }, [loadEarnings]);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
-    setTimeout(() => {
-      setRefreshing(false);
-    }, 700);
-  }, []);
+    loadEarnings();
+  }, [loadEarnings]);
 
-  const transactions: SettlementTx[] = [
-    {
-      id: 'tx_101',
-      title: 'Main Line Leak Detection & Repair',
-      customer: 'Sarah Jenkins',
-      date: 'Today, 3:45 PM',
-      gross: '$195.00',
-      grossNum: 195.0,
-      type: 'service',
-      status: 'cleared',
-      payoutMethod: 'Stripe Express (Direct Deposit)',
-      referenceId: 'BK-89021',
-    },
-    {
-      id: 'tx_102',
-      title: 'Water Heater Element Flush & Anode Rod',
-      customer: 'Mark Henderson',
-      date: 'Yesterday, 11:20 AM',
-      gross: '$220.00',
-      grossNum: 220.0,
-      type: 'service',
-      status: 'cleared',
-      payoutMethod: 'Stripe Express (Direct Deposit)',
-      referenceId: 'BK-88944',
-    },
-    {
-      id: 'tx_103',
-      title: 'Commercial PEX-A Pipe Sale (Storefront)',
-      customer: 'Order #NX-8849',
-      date: 'Oct 28, 2026',
-      gross: '$89.00',
-      grossNum: 89.0,
-      type: 'product',
-      status: 'cleared',
-      payoutMethod: 'Stripe Express (Direct Deposit)',
-      referenceId: 'ORD-5502',
-    },
-  ];
+  const handleStripePayouts = async () => {
+    setStripeConnecting(true);
+    try {
+      const res = await stripeConnectService.startOnboardingFlow('US');
+      if (res.status) setStripeStatus(res.status);
+    } catch (err: any) {
+      Alert.alert('Stripe Payouts', err?.message || 'Unable to open Stripe Connect.');
+    } finally {
+      setStripeConnecting(false);
+    }
+  };
+
+  const transactions: SettlementTx[] = React.useMemo(() => {
+    const bTxs: SettlementTx[] = bookings.map((b: any) => {
+      const grossNum = Number(b.priceTotal || 0);
+      const dt = b.completedAt || b.createdAt;
+      return {
+        id: b._id,
+        title: b.serviceName || 'Completed Service',
+        customer: b.customerName || b.customer?.name || 'Customer',
+        date: dt ? new Date(dt).toLocaleDateString() : 'Completed',
+        gross: `$${grossNum.toFixed(2)}`,
+        grossNum,
+        type: 'service',
+        status: b.paymentStatus || 'pending',
+        payoutMethod: stripeStatus?.payoutsEnabled ? 'Stripe Express (Direct Deposit)' : 'Stripe Connect Pending',
+        referenceId: `#${b.bookingNumber || b._id?.slice(-6)}`,
+      };
+    });
+
+    const oTxs: SettlementTx[] = orders.map((o: any) => {
+      const grossNum = Number(o.pricing?.total || 0);
+      const dt = o.deliveredAt || o.createdAt;
+      return {
+        id: o._id,
+        title: o.items?.map((i: any) => i.name).join(', ') || 'Storefront Order',
+        customer: o.customer?.name || 'Buyer',
+        date: dt ? new Date(dt).toLocaleDateString() : 'Delivered',
+        gross: `$${grossNum.toFixed(2)}`,
+        grossNum,
+        type: 'product',
+        status: o.pricing?.paymentStatus || 'pending',
+        payoutMethod: stripeStatus?.payoutsEnabled ? 'Stripe Express (Direct Deposit)' : 'Stripe Connect Pending',
+        referenceId: `#${o.orderNumber || o._id?.slice(-6)}`,
+      };
+    });
+
+    return [...bTxs, ...oTxs];
+  }, [bookings, orders, stripeStatus?.payoutsEnabled]);
+
+  const summary = React.useMemo(() => {
+    let serviceGross = 0;
+    let productGross = 0;
+    let totalFees = 0;
+    let paidOut = 0;
+    let inEscrow = 0;
+
+    transactions.forEach((tx) => {
+      const rate = tx.type === 'service' ? serviceCommission : productCommission;
+      const fee = (tx.grossNum * rate) / 100;
+      const net = Math.max(0, tx.grossNum - fee);
+      if (tx.type === 'service') serviceGross += tx.grossNum;
+      else productGross += tx.grossNum;
+      totalFees += fee;
+      if (tx.status === 'paid_out' || tx.status === 'released') paidOut += net;
+      else inEscrow += net;
+    });
+
+    const netEarnings = Math.max(0, serviceGross + productGross - totalFees);
+    return { serviceGross, productGross, totalFees, netEarnings, paidOut, inEscrow };
+  }, [transactions, serviceCommission, productCommission]);
 
   // Helper to compute net and fee for any transaction
   const getTxPricing = (tx: SettlementTx) => {
@@ -154,30 +210,39 @@ export default function EarningsScreen() {
             {/* Main Balance Card */}
             <View style={styles.balanceCard}>
               <View style={styles.balanceHeader}>
-                <Text style={styles.balanceLabel}>Available Balance</Text>
+                <Text style={styles.balanceLabel}>Total Net Earnings</Text>
                 <View style={styles.escrowPill}>
                   <Lock size={12} color={NexoraColors.statusApproved} />
-                  <Text style={styles.escrowPillText}>Stripe Secured</Text>
+                  <Text style={styles.escrowPillText}>
+                    {stripeStatus?.payoutsEnabled ? 'Payouts Enabled' : 'Stripe Secured'}
+                  </Text>
                 </View>
               </View>
 
-              <Text style={styles.balanceAmount}>$1,248.60</Text>
+              <Text style={styles.balanceAmount}>${summary.netEarnings.toFixed(2)}</Text>
 
               <View style={styles.balanceStatsRow}>
                 <View>
-                  <Text style={styles.statLabel}>Pending Clearance ({holdDays}-Day Hold)</Text>
-                  <Text style={styles.statVal}>$373.50</Text>
+                  <Text style={styles.statLabel}>In Escrow ({holdDays}-Day Hold)</Text>
+                  <Text style={styles.statVal}>${summary.inEscrow.toFixed(2)}</Text>
                 </View>
                 <View style={styles.statDivider} />
                 <View>
-                  <Text style={styles.statLabel}>Next Payout Date</Text>
-                  <Text style={styles.statVal}>Monday, Nov 2</Text>
+                  <Text style={styles.statLabel}>Released / Paid Out</Text>
+                  <Text style={styles.statVal}>${summary.paidOut.toFixed(2)}</Text>
                 </View>
               </View>
 
               <NexoraButton
-                title={`Request Instant Payout (${settings.instantPayoutFeePercent || 1.5}% Fee)`}
-                onPress={() => { }}
+                title={
+                  stripeConnecting
+                    ? 'Opening Stripe...'
+                    : stripeStatus?.payoutsEnabled
+                    ? 'Manage Stripe Express'
+                    : 'Connect Stripe for Payouts'
+                }
+                onPress={handleStripePayouts}
+                disabled={stripeConnecting}
                 variant="primary"
                 leftIcon={<ArrowUpRight size={18} color="#ffffff" />}
                 style={styles.payoutBtn}
@@ -270,17 +335,17 @@ export default function EarningsScreen() {
 
             {/* Breakdown Summary */}
             <View style={styles.breakdownCard}>
-              <Text style={styles.breakdownTitle}>This Month Snapshot</Text>
+              <Text style={styles.breakdownTitle}>Completed Earnings Breakdown</Text>
               {(!isProductSeller || isHybrid) && (
                 <View style={styles.breakdownRow}>
-                  <Text style={styles.breakdownLabel}>Completed Service Dispatches (18)</Text>
-                  <Text style={styles.breakdownValue}>$3,420.00</Text>
+                  <Text style={styles.breakdownLabel}>Completed Service Dispatches ({bookings.length})</Text>
+                  <Text style={styles.breakdownValue}>${summary.serviceGross.toFixed(2)}</Text>
                 </View>
               )}
               {(!isServiceProvider || isHybrid) && (
                 <View style={styles.breakdownRow}>
-                  <Text style={styles.breakdownLabel}>Storefront Physical Goods Sales (6)</Text>
-                  <Text style={styles.breakdownValue}>$534.00</Text>
+                  <Text style={styles.breakdownLabel}>Storefront Physical Goods Sales ({orders.length})</Text>
+                  <Text style={styles.breakdownValue}>${summary.productGross.toFixed(2)}</Text>
                 </View>
               )}
               <View style={styles.breakdownRow}>
@@ -292,22 +357,30 @@ export default function EarningsScreen() {
                     : `Nexora Platform Fee (${productCommission}% standard marketplace cut)`}
                 </Text>
                 <Text style={[styles.breakdownValue, { color: NexoraColors.accent }]}>
-                  {isHybrid ? '-$384.72' : isServiceProvider ? '-$342.00' : '-$42.72'}
+                  -${summary.totalFees.toFixed(2)}
                 </Text>
               </View>
               <View style={styles.breakdownTotalRow}>
                 <Text style={styles.totalLabel}>Net Partner Earnings</Text>
-                <Text style={styles.totalValue}>
-                  {isHybrid ? '$3,569.28' : isServiceProvider ? '$3,078.00' : '$491.28'}
-                </Text>
+                <Text style={styles.totalValue}>${summary.netEarnings.toFixed(2)}</Text>
               </View>
             </View>
 
             {/* Recent Transactions */}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <Text style={styles.sectionHeading}>Recent Settlements</Text>
-              <Text style={{ fontSize: 11, color: NexoraColors.textMuted }}>Tap item for breakdown</Text>
+              <Text style={styles.sectionHeading}>Completed Settlements</Text>
+              {transactions.length > 0 && (
+                <Text style={{ fontSize: 11, color: NexoraColors.textMuted }}>Tap item for breakdown</Text>
+              )}
             </View>
+
+            {transactions.length === 0 ? (
+              <View style={styles.breakdownCard}>
+                <Text style={{ fontSize: 13, color: NexoraColors.textSecondary, textAlign: 'center', paddingVertical: 16 }}>
+                  No completed jobs or delivered orders yet. Completed payouts will appear here automatically.
+                </Text>
+              </View>
+            ) : null}
 
             {transactions.map((tx) => {
               const pricing = getTxPricing(tx);

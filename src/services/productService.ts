@@ -43,6 +43,7 @@ export interface Product {
 export interface CreateProductInput {
   name: string;
   description?: string;
+  sku?: string;
   categoryId: string;
   subcategory?: string;
   condition?: 'new' | 'old' | 'refurbished';
@@ -98,6 +99,7 @@ export const productService = {
       if (params.limit) queryParts.push(`limit=${params.limit}`);
       if (params.search) queryParts.push(`search=${encodeURIComponent(params.search)}`);
       if (params.category) queryParts.push(`category=${params.category}`);
+      if (params.condition) queryParts.push(`condition=${params.condition}`);
       if (params.status && params.status !== 'all') queryParts.push(`status=${params.status}`);
 
       const qs = queryParts.length > 0 ? `?${queryParts.join('&')}` : '';
@@ -159,8 +161,10 @@ export const productService = {
     const payload = {
       name: input.name.trim(),
       description: input.description?.trim() || '',
+      ...(input.sku?.trim() ? { sku: input.sku.trim() } : {}),
       categoryId: input.categoryId,
       subcategory: input.subcategory?.trim() || '',
+      ...(input.condition ? { condition: input.condition } : {}),
       price: Number(input.price),
       ...(input.compareAtPrice !== undefined && { compareAtPrice: input.compareAtPrice }),
       stock: Number(input.stock) || 0,
